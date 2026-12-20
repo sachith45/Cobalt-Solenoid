@@ -59,18 +59,33 @@
       b.onclick=()=>selectNode(i); holder.appendChild(b);
     });
   }
-  function drawCables() {
-    const c=$("mineCanvas"), b=c.parentElement, dpr=devicePixelRatio||1; c.width=b.clientWidth*dpr;c.height=b.clientHeight*dpr;
-    const ctx=c.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,b.clientWidth,b.clientHeight);
-    const pts=nodePositions(levels[levelIndex].nodes.length).map(p=>({x:p.x*b.clientWidth,y:p.y*b.clientHeight}));
-    const hue=["#65e8ff","#79a7ff","#ffc857","#c875ff","#ff5a67","#58ffc2","#ffffff"][levelIndex];
-    ctx.fillStyle=hue+"55";
+  function drawCables(now=performance.now()) {
+    const c=$("mineCanvas"), b=c.parentElement, dpr=devicePixelRatio||1;
+    const targetW=Math.max(1,Math.round(b.clientWidth*dpr)),targetH=Math.max(1,Math.round(b.clientHeight*dpr));
+    if(c.width!==targetW||c.height!==targetH){c.width=targetW;c.height=targetH;}
+    const ctx=c.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+    const w=b.clientWidth,h=b.clientHeight,hue=["#65e8ff","#79a7ff","#ffc857","#c875ff","#ff5a67","#58ffc2","#ffffff"][levelIndex];
+    ctx.clearRect(0,0,w,h);
+
+    const rock=ctx.createRadialGradient(w*.5,h*.55,10,w*.5,h*.55,Math.max(w,h)*.72);
+    rock.addColorStop(0,"rgba(24,48,56,.72)");rock.addColorStop(.55,"rgba(8,22,28,.96)");rock.addColorStop(1,"#050a0f");
+    ctx.fillStyle=rock;ctx.fillRect(0,0,w,h);
+
+    ctx.save();ctx.globalAlpha=.38;ctx.strokeStyle=hue;ctx.lineWidth=1;
+    for(let i=0;i<7;i++){const x=(i*149+37)%w,y=(i*97+23)%h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+18,y+35);ctx.lineTo(x-8,y+62);ctx.stroke();}
+    ctx.restore();
+
+    const time=now/1000;
     for(let i=0;i<8+levelIndex;i++){
-      const x=(i*137+43)%Math.max(1,b.clientWidth), y=(i*83+29)%Math.max(1,b.clientHeight);
-      ctx.beginPath();ctx.moveTo(x,y-12-levelIndex);ctx.lineTo(x+7,y);ctx.lineTo(x,y+14);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
+      const x=(i*137+43)%w,y=(i*83+29)%h,pulse=.65+.35*Math.sin(time*1.8+i*.9),s=10+(i%3)*5;
+      ctx.save();ctx.translate(x,y);ctx.shadowColor=hue;ctx.shadowBlur=14*pulse;ctx.fillStyle=hue;
+      ctx.globalAlpha=.38+.35*pulse;ctx.beginPath();
+      ctx.moveTo(0,-s*1.3);ctx.lineTo(s*.55,-s*.05);ctx.lineTo(s*.18,s*1.15);ctx.lineTo(-s*.48,s*.7);ctx.closePath();ctx.fill();ctx.restore();
     }
+
     ctx.strokeStyle=hue+"55";ctx.lineWidth=3;
-    for(let i=0;i<2+levelIndex%3;i++){const x=30+i*55;y=50;ctx.strokeRect(x,y,18,12);ctx.beginPath();ctx.moveTo(x+9,y+12);ctx.lineTo(x+9,b.clientHeight-30);ctx.stroke();}
+    for(let i=0;i<2+levelIndex%3;i++){const x=30+i*55;ctx.strokeRect(x,50,18,12);ctx.beginPath();ctx.moveTo(x+9,62);ctx.lineTo(x+9,h-30);ctx.stroke();}
+    const pts=nodePositions(levels[levelIndex].nodes.length).map(p=>({x:p.x*w,y:p.y*h}));
     ctx.strokeStyle="rgba(77,125,137,.28)";ctx.lineWidth=2;
     for(let i=0;i<pts.length;i++){ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[(i+1)%pts.length].x,pts[(i+1)%pts.length].y);ctx.stroke();}
   }
@@ -175,7 +190,11 @@
     $("tremorCopy").textContent=`AFFECTED: ${levels[levelIndex].nodes[zone]} / ${levels[levelIndex].nodes[(zone+2)%els.length]} — OTHER ZONES SAFE`;
   }
   function update(now){
-    if(!running||paused){lastFrame=now;requestAnimationFrame(update);return;}
+    if(lastFrame===0)lastFrame=now;
+    const delta=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
+    lastFrame=now;
+    drawCables(now);
+    if(!running||paused){requestAnimationFrame(update);return;}
     const t=(now-levelStart)/1000;
     const countdown=levels[levelIndex].overload?75:levels[levelIndex].resonance&&!levels[levelIndex].reactor?60:levels[levelIndex].reactor?50:null;
     $("countdownStatus").textContent=countdown?`TIMER: ${Math.max(0,Math.ceil(countdown-t))}s`:"TIMER: --";
@@ -196,11 +215,11 @@
       $("objective").textContent=`Overload countdown: ${Math.ceil(remaining)}s — EMP + tremors active`;
       if(remaining<=0){endLevel(false,"The overload countdown expired. The solenoid array has been isolated.");return;}
     }
-    pulseCooldown=Math.max(0,pulseCooldown-.016);
+    pulseCooldown=Math.max(0,pulseCooldown-delta);
     $("cooldownFill").style.width=(pulseCooldown<=0?100:100-pulseCooldown/420*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
-    if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055));
-    energy=Math.min(100,energy+(levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?0:.85)/60);updateEnergy();
+    if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055)*60*delta);
+    energy=Math.min(100,energy+(levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?0:.85)*delta);updateEnergy();
     scheduleEvents(now);
     if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${Math.max(0,(empUntil-now)/1000).toFixed(1)}s`; if(now>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
     if(tremorWarning){$("tremorTimer").textContent=Math.max(0,(tremorAt-now)/1000).toFixed(1)+"s";}
@@ -211,7 +230,7 @@
     }
     const tempo=currentTempo()/1000, phase=((now/1000-rhythmStart)/tempo)%1;
     $("beatMarker").style.left=(50+Math.sin(phase*Math.PI*2)*48)+"%";
-    lastFrame=now;requestAnimationFrame(update);
+    requestAnimationFrame(update);
   }
   function startLevel(){
     score=0;$("scoreText").textContent="000000";
@@ -226,7 +245,6 @@
     $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].reactor?"Reactor countdown: 50s — maximum hazards, scarce energy":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":levels[levelIndex].resonance?"Resonance countdown: 60s — reversed nodes require low intensity":"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals";
     log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
     if(levels[levelIndex].tutorial) log("TUTORIAL: select node shown in sequence");
-    requestAnimationFrame(update);
   }
   function endLevel(win,msg){
     if(!running)return;running=false;
@@ -271,5 +289,6 @@
     if(e.key.toLowerCase()==="p")$("pauseBtn").click();if(e.key.toLowerCase()==="r")startLevel();
   });
   window.addEventListener("wheel",e=>{if(document.querySelector(".intensity-panel").contains(e.target)||e.target.id==="intensity"){e.prevent;setIntensity(intensity+(e.deltaY<0?5:-5));}}, {passive:false});
-  window.addEventListener("resize",drawCables);
+  window.addEventListener("resize",()=>drawCables());
+  requestAnimationFrame(update);
 })();
