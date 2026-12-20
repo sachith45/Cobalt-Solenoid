@@ -9,7 +9,7 @@ window.LEVELS = [
     id:2,name:"L-02 // EMP INTERFERENCE",tempo:720,empOnly:true,
     environment:{primary:"#79a7ff",accent:"#4d73b8",name:"EMP Indigo Vault"},
     nodes:["S-01","S-02","S-03"],locks:[["S-01","S-02","S-03"],["S-03","S-01","S-02"],["S-02","S-03","S-01"]],
-    challenge:{emp:true,tremors:false,tutorialHints:false}
+    challenge:{emp:true,tremors:false,tutorialHints:false,empInterval:[9000,11000],empWarning:3000,empLockDuration:5200}
   },
   { id:3,tremorChallenge:true,noEmp:true,name:"L-03 // ORE TREMOR CHALLENGE",tempo:690,environment:{primary:"#ffc857",accent:"#9b742d",name:"Amber Tremor Gallery"},nodes:["S-01","S-02","S-03","S-04"],locks:[["S-01","S-03","S-02","S-04"],["S-04","S-02","S-01","S-03"],["S-02","S-04","S-03","S-01"],["S-03","S-01","S-04","S-02"]],challenge:{emp:false,tremors:true,tutorialHints:false} },
   { id:4,overload:true,name:"L-04 // SOLENOID OVERLOAD",tempo:630,environment:{primary:"#c875ff",accent:"#6d3e94",name:"Violet Overload Chamber"},nodes:["S-01","S-02","S-03","S-04","S-05"],locks:[["S-01","S-04","S-02","S-05","S-03"],["S-05","S-02","S-04","S-01","S-03"],["S-03","S-01","S-05","S-02","S-04"],["S-04","S-03","S-01","S-05","S-02"],["S-02","S-05","S-03","S-04","S-01"]],challenge:{emp:true,tremors:true,tutorialHints:false} },

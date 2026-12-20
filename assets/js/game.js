@@ -7,6 +7,7 @@
   let levelStart=0, totalMiss=0;
   let score=0;
   let solenoidNodes=[];
+  const empHazards=new window.EmpHazardSystem();
   let gameState="menu";
   function setGameState(state){gameState=state;}
   const SAVE_KEY="cobaltSolenoidSave";
@@ -203,28 +204,12 @@
   }
   function scheduleEvents(now){
     if(levels[levelIndex].tutorial) return;
-    if(!levels[levelIndex].noEmp){
-      if(!nextEmp) nextEmp=now+(levels[levelIndex].reactor?4200:levels[levelIndex].resonance?5500:levels[levelIndex].cascade?6500:9000)+Math.random()*2000;
-      if(!empWarning&&now>nextEmp-(levels[levelIndex].cascade?2200:3000)&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP CASCADE WARNING");}
-      if(now>=nextEmp){ triggerEmp(now);nextEmp=now+(levels[levelIndex].reactor?5200:levels[levelIndex].resonance?6500:levels[levelIndex].cascade?7500:12000)+Math.random()*2500;empWarning=false; }
-    }
+    empHazards.update(now,levels[levelIndex],lastNode,selected,log);
     if(!nextTremor&&!levels[levelIndex].empOnly) nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?6500:15000)+Math.random()*5000;
     if(!levels[levelIndex].empOnly){
       if(!tremorWarning&&now>nextTremor-3500&&now<nextTremor){tremorWarning=true;tremorAt=nextTremor;$("tremorOverlay").classList.add("active");log("ORE TREMOR INBOUND");}
       if(now>=nextTremor){triggerTremor(now);nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?9000:17000)+Math.random()*5000;tremorWarning=false;}
     }
-  }
-  function triggerEmp(now){
-    empUntil=now+(levels[levelIndex].reactor?7200:levels[levelIndex].cascade?6200:5200);
-    const i=lastNode>=0?lastNode:selected;lastNode=i;
-    const els=document.querySelectorAll(".solenoid");
-    [i,levels[levelIndex].cascade?(i+1)%els.length:-1,levels[levelIndex].reactor?(i+3)%els.length:-1].forEach(index=>{
-      if(index>=0&&els[index])els[index].classList.add("disabled");
-    });
-    $("empOverlay").classList.add("active");
-    $("empTarget").textContent=levels[levelIndex].reactor?"REACTOR CASCADE: 3 NODE LOCKOUT":levels[levelIndex].cascade?"NODES "+levels[levelIndex].nodes[i]+" + "+levels[levelIndex].nodes[(i+1)%els.length]+" LOCKED":"NODE "+levels[levelIndex].nodes[i]+" LOCKED";
-    $("empTimer").textContent=`AUTO-RESTORE ${(levels[levelIndex].reactor?7.2:levels[levelIndex].cascade?6.2:5.2).toFixed(1)}s`;
-    log(`EMP ${levels[levelIndex].cascade?"CASCADE ":""}LOCKOUT: ${levels[levelIndex].nodes[i]}`+(levels[levelIndex].cascade?" + "+levels[levelIndex].nodes[(i+1)%els.length]: ""));
   }
   function triggerTremor(now){
     tremorUntil=now+(levels[levelIndex].tremorChallenge?6000:4800);tremorStart=now;tremorAt=now;
@@ -273,7 +258,6 @@
     const recovery=levels[levelIndex].reactor?0.08:levels[levelIndex].resonance?0.12:levels[levelIndex].cascade?0.25:levels[levelIndex].overload?0.35:0.85;
     energy=Math.min(100,energy+recovery*delta);updateEnergy();
     scheduleEvents(now);
-    if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${Math.max(0,(empUntil-now)/1000).toFixed(1)}s`; if(now>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
     if(tremorWarning){$("tremorTimer").textContent=Math.max(0,(tremorAt-now)/1000).toFixed(1)+"s";}
     if(tremorUntil){
       if((levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance)&&Math.floor((now-tremorStart)/1100)!=(tremorZone<0?-1:tremorZone))setTremorZone(now);
@@ -289,6 +273,7 @@
     score=0;$("scoreText").textContent="000000";
     lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].reactor?48:levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
+    empHazards.reset();
     document.querySelectorAll(".reactor-victory").forEach(el=>el.remove());
     levelStart=performance.now();rhythmStart=levelStart/1000;
     $("endOverlay").classList.add("hidden");$("mainOverlay").classList.add("hidden");$("levelSelectOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");
