@@ -1,0 +1,163 @@
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const levels = [
+    { name:"L-01 // BLUE SHAFT", tempo:760, nodes:["S-01","S-02","S-03","S-04","S-05","S-06"], locks:[["S-02","S-04","S-01"],["S-05","S-03","S-06"],["S-01","S-06","S-04"]] },
+    { name:"L-02 // AZURE DEEP", tempo:680, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07"], locks:[["S-03","S-01","S-07","S-02"],["S-06","S-04","S-02","S-05"],["S-07","S-03","S-06","S-01"]] },
+    { name:"L-03 // KRAKEN CORE", tempo:610, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07","S-08"], locks:[["S-02","S-08","S-04","S-06"],["S-05","S-01","S-07","S-03","S-08"],["S-08","S-06","S-02","S-04","S-01"]] }
+  ];
+  let levelIndex=0, selected=0, intensity=50, energy=100, integrity=3, running=false, paused=false, pulseCooldown=0, lastPulse=-1000;
+  let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, nextEmp=0, nextTremor=0, lastNode=-1;
+  let levelStart=0, totalMiss=0;
+
+  function nodePositions(count) {
+    const presets=[.30,.22,.68,.30,.50,.56,.82,.52,.16,.56,.84,.76,.38,.82,.58,.18];
+    const pts=[];
+    for(let i=0;i<count;i++) pts.push({x:presets[(i*2)%16]/100 || .5,y:presets[(i*2+1)%16]/100 || .5});
+    // deterministic spread, fallback
+    const ring=Math.min(count,8);
+    for(let i=0;i<count;i++) {
+      const a=(i/ring)*Math.PI*2-Math.PI/2;
+      pts[i]={x:.5+Math.cos(a)*(.34+(i%2)*.04),y:.5+Math.sin(a)*(.34+(i%2)*.04)};
+    }
+    return pts;
+  }
+  function log(msg) {
+    const el=$("systemLog"); const d=document.createElement("div"); d.textContent=`> ${msg}`; el.prepend(d); while(el.children.length>14) el.lastChild.remove();
+  }
+  function renderNodes() {
+    const holder=$("nodes"); holder.innerHTML="";
+    const pts=nodePositions(levels[levelIndex].nodes.length);
+    levels[levelIndex].nodes.forEach((id,i)=>{
+      const b=document.createElement("button"); b.className="solenoid"+(i===selected?" selected":""); b.dataset.index=i;
+      b.style.left=(pts[i].x*100)+"%"; b.style.top=(pts[i].y*100)+"%";
+      b.innerHTML=`<div class="ring"></div><span class="node-id">${id}</span><div class="charge"><i style="width:${78-(i%3)*11}%"></i></div><span class="node-name">SOLENOID ${String(i+1).padStart(2,"0")}</span>`;
+      b.onclick=()=>selectNode(i); holder.appendChild(b);
+    });
+  }
+  function drawCables() {
+    const c=$("mineCanvas"), b=c.parentElement, dpr=devicePixelRatio||1; c.width=b.clientWidth*dpr;c.height=b.clientHeight*dpr;
+    const ctx=c.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,b.clientWidth,b.clientHeight);
+    const pts=nodePositions(levels[levelIndex].nodes.length).map(p=>({x:p.x*b.clientWidth,y:p.y*b.clientHeight}));
+    ctx.strokeStyle="rgba(77,125,137,.28)";ctx.lineWidth=2;
+    for(let i=0;i<pts.length;i++){ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[(i+1)%pts.length].x,pts[(i+1)%pts.length].y);ctx.stroke();}
+  }
+  function selectNode(i) {
+    if(!running||paused)return;
+    const el=[...document.querySelectorAll(".solenoid")][i];
+    if(el&&el.classList.contains("disabled")){log(`NODE ${levels[levelIndex].nodes[i]} EMP LOCKOUT`);return;}
+    selected=i; lastNode=i;
+    document.querySelectorAll(".solenoid").forEach((n,j)=>n.classList.toggle("selected",j===i));
+    $("selectedNode").textContent=levels[levelIndex].nodes[i]; pulseCooldown=Math.min(pulseCooldown,.18);
+  }
+  function setIntensity(v){ intensity=Math.max(20,Math.min(100,v)); $("intensity").value=intensity;$("intensityValue").textContent=intensity+"%"; }
+  function renderLock() {
+    const seq=levels[levelIndex].locks[lockIndex]; $("lockCount").textContent=`${lockIndex+1} / ${levels[levelIndex].locks.length}`;
+    $("activeLock").querySelector(".lock-id").textContent=`L-${String.fromCharCode(65+lockIndex)}${lockIndex+1}`;
+    $("sequence").innerHTML=seq.map((n,i)=>`<div class="seq-node ${i<stepIndex?"done":i===stepIndex?"current":""}">${n}</div>`).join("");
+    $("lockProgress").style.setProperty("--progress",(stepIndex/seq.length*100)+"%");
+  }
+  function renderIntegrity(){
+    $("integrityPips").innerHTML=Array.from({length:3},(_,i)=>`<i class="pip ${i<integrity?"active":""}"></i>`).join("");
+  }
+  function updateEnergy() {
+    $("energyFill").style.width=energy+"%";$("energyText").textContent=Math.ceil(energy)+"%";
+    $("energyWarning").textContent=energy<25?"LOW ENERGY — RECOVERY LIMITED":energy<50?"ENERGY RESERVE LOW":"ENERGY NOMINAL";
+    $("energyWarning").classList.toggle("low",energy<50);
+  }
+  function firePulse() {
+    if(!running||paused)return;
+    const now=performance.now()/1000;
+    if(pulseCooldown>0){timing("COOLDOWN","miss");return;}
+    if(energy<(12+intensity*.08)){timing("INSUFFICIENT ENERGY","miss");return;}
+    const el=[...document.querySelectorAll(".solenoid")][selected];
+    if(el&&el.classList.contains("disabled")){timing("NODE EMP-LOCKED","miss");return;}
+    if(el&&el.classList.contains("tremor")){timing("ZONE DISRUPTED","miss");return;}
+    const tempo=levels[levelIndex].tempo/1000, phase=((now-rhythmStart)/tempo)%1;
+    const dist=Math.min(phase,1-phase);
+    const cost=10+intensity*.09;
+    energy=Math.max(0,energy-cost); updateEnergy();
+    pulseCooldown=.42; lastPulse=now;
+    const lock=levels[levelIndex].locks[lockIndex], expected=lock[stepIndex];
+    let quality="miss";
+    if(dist<.075)quality="perfect"; else if(dist<.17)quality="good";
+    if(quality==="miss" || levels[levelIndex].nodes[selected]!==expected){
+      timing(quality==="miss"?"MISS":"WRONG NODE","miss"); integrity=Math.max(0,integrity-1); renderIntegrity();
+      if(integrity===0)endLevel(false,"Lock integrity reached zero. The array has been isolated.");
+      return;
+    }
+    timing(quality==="perfect"?"PERFECT":"GOOD",quality==="perfect"?"perfect":"good");
+    stepIndex++;
+    if(stepIndex>=lock.length){
+      completed.push(lockIndex);stepIndex=0;lockIndex++;
+      log(`PIN-LOCK ${String.fromCharCode(64+lockIndex)} SEALED`);
+      if(lockIndex>=levels[levelIndex].locks.length){endLevel(true,`All pin-lock mechanisms activated in ${Math.round((performance.now()-levelStart)/1000)} seconds.`);return;}
+    } else log(`NODE ${levels[levelIndex].nodes[selected]} ACCEPTED`);
+    renderLock();
+  }
+  function timing(text,type){ $("timingResult").textContent=text;$("timingResult").style.color=type==="miss"? "var(--red)":type==="good"?"var(--amber)":"var(--cyan)";
+    clearTimeout(timing._t); timing._t=setTimeout(()=>{$("timingResult").textContent="AWAITING PULSE";$("timingResult").style.color="var(--cyan)";},700);
+  }
+  function scheduleEvents(now){
+    if(!nextEmp) nextEmp=now+9000+Math.random()*5000;
+    if(!nextTremor) nextTremor=now+15000+Math.random()*7000;
+    if(!empWarning&&now>nextEmp-3000&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP INTERFERENCE WARNING");}
+    if(now>=nextEmp){ triggerEmp(now);nextEmp=now+12000+Math.random()*7000;empWarning=false;$("empOverlay").classList.remove("active"); }
+    if(!tremorWarning&&now>nextTremor-3500&&now<nextTremor){tremorWarning=true;tremorAt=nextTremor;$("tremorOverlay").classList.add("active");log("ORE TREMOR INBOUND");}
+    if(now>=nextTremor){triggerTremor(now);nextTremor=now+17000+Math.random()*8000;tremorWarning=false;$("tremorOverlay").classList.remove("active");}
+  }
+  function triggerEmp(now){
+    empUntil=now/1000+5.2;const i=lastNode>=0?lastNode:selected;lastNode=i;
+    const el=document.querySelectorAll(".solenoid")[i];if(el){el.classList.add("disabled");$("empOverlay").classList.add("active");$("empTarget").textContent="NODE "+levels[levelIndex].nodes[i]+" LOCKED";$("empTimer").textContent="AUTO-RESTORE 5.2s";}
+    log(`EMP LOCKOUT: ${levels[levelIndex].nodes[i]}`);
+  }
+  function triggerTremor(now){
+    tremorUntil=now/1000+4.8;tremorAt=now;
+    // one predictable affected radial zone: nodes on right side
+    document.querySelectorAll(".solenoid").forEach((el,i)=>{const p=nodePositions(levels[levelIndex].nodes.length)[i];if(p.x>.62)el.classList.add("tremor");});
+    log("TREMOR: RIGHT SHAFT DISRUPTED");
+  }
+  function update(now){
+    if(!running||paused){lastFrame=now;requestAnimationFrame(update);return;}
+    const t=(now-levelStart)/1000;
+    pulseCooldown=Math.max(0,pulseCooldown-.016);
+    $("cooldownFill").style.width=(pulseCooldown<=0?100:100-pulseCooldown/420*100)+"%";
+    if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
+    energy=Math.min(100,energy+.85/60);updateEnergy();
+    scheduleEvents(now);
+    if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${(empUntil-t).toFixed(1)}s`; if(t>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
+    if(tremorWarning){$("tremorTimer").textContent=Math.max(0,tremorAt/1000-t).toFixed(1)+"s";}
+    if(tremorUntil){$("tremorTimer").textContent="ZONE ACTIVE "+(tremorUntil-t).toFixed(1)+"s";if(t>=tremorUntil){document.querySelectorAll(".solenoid.tremor").forEach(el=>el.classList.remove("tremor"));tremorUntil=0;$("tremorOverlay").classList.remove("active");log("TREMOR SUBSIDED");}}
+    const tempo=levels[levelIndex].tempo/1000, phase=((now/1000-rhythmStart)/tempo)%1;
+    $("beatMarker").style.left=(50+Math.sin(phase*Math.PI*2)*48)+"%";
+    lastFrame=now;requestAnimationFrame(update);
+  }
+  function startLevel(){
+    lockIndex=0;stepIndex=0;completed=[];selected=0;energy=100;integrity=3;pulseCooldown=0;paused=false;running=true;
+    nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
+    levelStart=performance.now()/1000;rhythmStart=levelStart;
+    $("endOverlay").classList.add("hidden");$("startOverlay").classList.add("hidden");
+    renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
+    requestAnimationFrame(update);
+  }
+  function endLevel(win,msg){
+    if(!running)return;running=false;
+    $("endEyebrow").textContent=win?"SECTOR STATUS":"ARRAY FAILURE";
+    $("endTitle").textContent=win?(levelIndex<levels.length-1?"SECTOR COMPLETE":"SHIFT COMPLETE"):"LOCKOUT";
+    $("endCopy").textContent=msg;$("nextBtn").textContent=levelIndex<levels.length-1?"NEXT SECTOR":"PLAY AGAIN";
+    $("nextBtn").onclick=()=>{if(levelIndex<levels.length-1)levelIndex++;else levelIndex=0;startLevel();};
+    $("retryBtn").onclick=startLevel;$("endOverlay").classList.remove("hidden");
+  }
+  $("startBtn").onclick=startLevel;$("restartBtn").onclick=startLevel;
+  $("pulseBtn").onclick=firePulse;$("intensity").oninput=e=>setIntensity(+e.target.value);
+  $("pauseBtn").onclick=()=>{if(!running)return;paused=!paused;$("pauseBtn").textContent=paused?"▶ RESUME":"Ⅱ PAUSE";if(paused){$("tremorOverlay").classList.remove("active");}};
+  window.addEventListener("keydown",e=>{
+    if(e.code==="Space"){e.preventDefault();firePulse();}
+    if(e.key>=1&&e.key<=8)selectNode(+e.key-1);
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();selectNode((selected+(e.key==="ArrowRight"?1:-1)+levels[levelIndex].nodes.length)%levels[levelIndex].nodes.length);}
+    if(e.key.toLowerCase()==="q")setIntensity(intensity-5);if(e.key.toLowerCase()==="e")setIntensity(intensity+5);
+    if(e.key.toLowerCase()==="p")$("pauseBtn").click();if(e.key.toLowerCase()==="r")startLevel();
+  });
+  window.addEventListener("wheel",e=>{if(document.querySelector(".intensity-panel").contains(e.target)||e.target.id==="intensity"){e.prevent;setIntensity(intensity+(e.deltaY<0?5:-5));}}, {passive:false});
+  window.addEventListener("resize",drawCables);
+})();
