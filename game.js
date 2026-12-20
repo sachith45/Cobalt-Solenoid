@@ -103,9 +103,9 @@
     if(!nextEmp) nextEmp=now+9000+Math.random()*5000;
     if(!nextTremor) nextTremor=now+15000+Math.random()*7000;
     if(!empWarning&&now>nextEmp-3000&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP INTERFERENCE WARNING");}
-    if(now>=nextEmp){ triggerEmp(now);nextEmp=now+12000+Math.random()*7000;empWarning=false;$("empOverlay").classList.remove("active"); }
+    if(now>=nextEmp){ triggerEmp(now);nextEmp=now+12000+Math.random()*7000;empWarning=false; }
     if(!tremorWarning&&now>nextTremor-3500&&now<nextTremor){tremorWarning=true;tremorAt=nextTremor;$("tremorOverlay").classList.add("active");log("ORE TREMOR INBOUND");}
-    if(now>=nextTremor){triggerTremor(now);nextTremor=now+17000+Math.random()*8000;tremorWarning=false;$("tremorOverlay").classList.remove("active");}
+    if(now>=nextTremor){triggerTremor(now);nextTremor=now+17000+Math.random()*8000;tremorWarning=false;}
   }
   function triggerEmp(now){
     empUntil=now/1000+5.2;const i=lastNode>=0?lastNode:selected;lastNode=i;
