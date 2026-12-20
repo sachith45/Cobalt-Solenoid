@@ -112,6 +112,7 @@
   function renderLock() {
     const seq=levels[levelIndex].locks[lockIndex]; $("lockCount").textContent=`${lockIndex+1} / ${levels[levelIndex].locks.length}`;
     $("activeLock").querySelector(".lock-id").textContent=`L-${String.fromCharCode(65+lockIndex)}${lockIndex+1}`;
+    $("sequenceProgress").textContent=`SEQUENCE ${stepIndex} / ${seq.length}`;
     $("sequence").innerHTML=seq.map((n,i)=>`<div class="seq-node ${i<stepIndex?"done":i===stepIndex?"current":""}">${n}</div>`).join("");
     $("lockProgress").style.setProperty("--progress",(stepIndex/seq.length*100)+"%");
     $("pinMechanism").innerHTML=seq.map((_,i)=>`<i class="${i<stepIndex?"engaged":""}"></i>`).join("");
@@ -236,6 +237,7 @@
     if(levels[levelIndex].overload) $("objective").textContent=`Overload countdown: ${Math.ceil(remaining)}s — EMP + tremors active`;
     pulseCooldown=Math.max(0,pulseCooldown-delta);
     $("cooldownFill").style.width=(pulseCooldown<=0?100:(1-pulseCooldown/.42)*100)+"%";
+    $("hudCooldown").textContent=pulseCooldown<=0?"COOLDOWN: READY":`COOLDOWN: ${pulseCooldown.toFixed(1)}s`;
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
     if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055)*60*delta);
     const recovery=levels[levelIndex].reactor?0.08:levels[levelIndex].resonance?0.12:levels[levelIndex].cascade?0.25:levels[levelIndex].overload?0.35:0.85;
@@ -282,7 +284,7 @@
     $("nextBtn").onclick=()=>{if(win&&levelIndex<levels.length-1){levelIndex++;startLevel();}else if(win&&levelIndex===levels.length-1){$("endOverlay").classList.add("hidden");showMain();}else startLevel();};
     $("retryBtn").onclick=startLevel;$("endOverlay").classList.remove("hidden");
   }
-  $("restartBtn").onclick=startLevel;
+  $("restartBtn").onclick=()=>{if(gameState==="menu"||gameState==="levelSelect"){levelIndex=0;startLevel();}else startLevel();};
   $("pulseBtn").onclick=firePulse;$("intensity").oninput=e=>setIntensity(+e.target.value);
   $("finalMenuBtn").onclick=()=>{$("finalVictoryOverlay").classList.add("hidden");showMain();};
   $("finalRestartBtn").onclick=()=>{$("finalVictoryOverlay").classList.add("hidden");levelIndex=6;startLevel();};
@@ -301,7 +303,11 @@
   $("continueBtn").onclick=()=>{levelIndex=Math.min(saveData.unlocked-1,levels.length-1);startLevel();};
   $("levelSelectBtn").onclick=showLevelSelect;$("levelMenuBtn").onclick=showMain;$("endMenuBtn").onclick=showMain;$("pauseMenuBtn").onclick=showMain;
   $("pauseRestartBtn").onclick=startLevel;$("resumeBtn").onclick=()=>{$("pauseOverlay").classList.add("hidden");paused=false;setGameState("playing");$("pauseBtn").textContent="Ⅱ PAUSE";};
-  $("pauseBtn").onclick=()=>{if(!running)return;if(!paused){paused=true;setGameState("paused");$("pauseOverlay").classList.remove("hidden");}else{$("pauseOverlay").classList.add("hidden");paused=false;setGameState("playing");}};
+  $("pauseBtn").onclick=()=>{
+    if(gameState==="paused"){paused=false;setGameState("playing");$("pauseOverlay").classList.add("hidden");$("pauseBtn").textContent="Ⅱ PAUSE";return;}
+    if(!running)return;
+    paused=true;setGameState("paused");$("pauseOverlay").classList.remove("hidden");$("pauseBtn").textContent="▶ RESUME";
+  };
   window.addEventListener("keydown",e=>{
     if(e.code==="Space"){e.preventDefault();firePulse();}
     if(e.key>=1&&e.key<=8)selectNode(+e.key-1);
