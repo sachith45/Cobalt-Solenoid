@@ -128,6 +128,19 @@
     $("energyWarning").textContent=energy<25?"LOW ENERGY — RECOVERY LIMITED":energy<50?"ENERGY RESERVE LOW":"ENERGY NOMINAL";
     $("energyWarning").classList.toggle("low",energy<50);
   }
+  function createPulseEffect(){
+    const board=$("mineBoard"), node=solenoidNodes[selected]?.element;
+    if(!board||!node)return;
+    const rect=board.getBoundingClientRect(),nodeRect=node.getBoundingClientRect();
+    const startX=rect.width*.5,startY=rect.height*.92;
+    const endX=nodeRect.left-rect.left+nodeRect.width*.5,endY=nodeRect.top-rect.top+nodeRect.height*.5;
+    const dx=endX-startX,dy=endY-startY,distance=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;
+    const beam=document.createElement("div");beam.className="pulse-beam";
+    beam.style.left=startX+"px";beam.style.top=startY+"px";beam.style.width=distance+"px";beam.style.setProperty("--angle",angle+"deg");
+    board.appendChild(beam);
+    const impact=document.createElement("div");impact.className="pulse-impact";impact.style.left=endX+"px";impact.style.top=endY+"px";board.appendChild(impact);
+    setTimeout(()=>{beam.remove();impact.remove();},700);
+  }
   function firePulse() {
     if(!running||paused)return;
     const now=performance.now()/1000;
@@ -143,6 +156,8 @@
     const cost=levels[levelIndex].resonance?.8+intensity*.006:10+intensity*.09;
     energy=Math.max(0,energy-cost); updateEnergy();
     pulseCooldown=.42; lastPulse=now;
+    createPulseEffect();
+    document.querySelectorAll(".plunger").forEach((plunger,i)=>{plunger.classList.remove("firing");void plunger.offsetWidth;plunger.classList.add("firing");setTimeout(()=>plunger.classList.remove("firing"),420+i*20);});
     const lock=levels[levelIndex].locks[lockIndex], expected=lock[stepIndex];
     let quality="miss";
     const perfectWindow=levels[levelIndex].reactor?.04:levels[levelIndex].cascade?.055:.075;
@@ -232,7 +247,7 @@
       if(remaining<=0){endLevel(false,"The overload countdown expired. The solenoid array has been isolated.");return;}
     }
     pulseCooldown=Math.max(0,pulseCooldown-delta);
-    $("cooldownFill").style.width=(pulseCooldown<=0?100:100-pulseCooldown/420*100)+"%";
+    $("cooldownFill").style.width=(pulseCooldown<=0?100:(1-pulseCooldown/.42)*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
     if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055)*60*delta);
     energy=Math.min(100,energy+(levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?0:.85)*delta);updateEnergy();
@@ -307,7 +322,7 @@
     if(e.key.toLowerCase()==="q")setIntensity(intensity-5);if(e.key.toLowerCase()==="e")setIntensity(intensity+5);
     if(e.key.toLowerCase()==="p")$("pauseBtn").click();if(e.key.toLowerCase()==="r")startLevel();
   });
-  window.addEventListener("wheel",e=>{if(document.querySelector(".intensity-panel").contains(e.target)||e.target.id==="intensity"){e.prevent;setIntensity(intensity+(e.deltaY<0?5:-5));}}, {passive:false});
+  window.addEventListener("wheel",e=>{e.preventDefault();setIntensity(intensity+(e.deltaY<0?5:-5));},{passive:false});
   window.addEventListener("resize",()=>drawCables());
   requestAnimationFrame(update);
 })();
