@@ -13,6 +13,20 @@
   let levelIndex=0, selected=0, intensity=50, energy=100, integrity=3, running=false, paused=false, pulseCooldown=0, lastPulse=-1000;
   let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, tremorStart=0, tremorZone=-1, nextEmp=0, nextTremor=0, lastNode=-1;
   let levelStart=0, totalMiss=0;
+  let score=0;
+  const SAVE_KEY="cobaltSolenoidSave";
+  let saveData={unlocked:1,bestScores:Array(7).fill(0),progress:0};
+  function loadSave(){
+    try{
+      const raw=localStorage.getItem(SAVE_KEY); if(!raw)return;
+      const parsed=JSON.parse(raw);
+      if(!parsed||!Number.isInteger(parsed.unlocked)||parsed.unlocked<1||parsed.unlocked>7||!Array.isArray(parsed.bestScores)||parsed.bestScores.length!==7)return;
+      saveData={unlocked:parsed.unlocked,bestScores:parsed.bestScores.map(v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0),progress:Number.isFinite(parsed.progress)?Math.max(0,parsed.progress):0};
+    }catch{saveData={unlocked:1,bestScores:Array(7).fill(0),progress:0};}
+  }
+  function writeSave(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(saveData));}catch{}}
+  loadSave();
+  function updateScore(points){score+=points;$("scoreText").textContent=String(score).padStart(6,"0");}
 
   function currentTempo(){
     if(!levels[levelIndex].tremorChallenge) return levels[levelIndex].tempo;
@@ -49,6 +63,14 @@
     const c=$("mineCanvas"), b=c.parentElement, dpr=devicePixelRatio||1; c.width=b.clientWidth*dpr;c.height=b.clientHeight*dpr;
     const ctx=c.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,b.clientWidth,b.clientHeight);
     const pts=nodePositions(levels[levelIndex].nodes.length).map(p=>({x:p.x*b.clientWidth,y:p.y*b.clientHeight}));
+    const hue=["#65e8ff","#79a7ff","#ffc857","#c875ff","#ff5a67","#58ffc2","#ffffff"][levelIndex];
+    ctx.fillStyle=hue+"55";
+    for(let i=0;i<8+levelIndex;i++){
+      const x=(i*137+43)%Math.max(1,b.clientWidth), y=(i*83+29)%Math.max(1,b.clientHeight);
+      ctx.beginPath();ctx.moveTo(x,y-12-levelIndex);ctx.lineTo(x+7,y);ctx.lineTo(x,y+14);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
+    }
+    ctx.strokeStyle=hue+"55";ctx.lineWidth=3;
+    for(let i=0;i<2+levelIndex%3;i++){const x=30+i*55;y=50;ctx.strokeRect(x,y,18,12);ctx.beginPath();ctx.moveTo(x+9,y+12);ctx.lineTo(x+9,b.clientHeight-30);ctx.stroke();}
     ctx.strokeStyle="rgba(77,125,137,.28)";ctx.lineWidth=2;
     for(let i=0;i<pts.length;i++){ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[(i+1)%pts.length].x,pts[(i+1)%pts.length].y);ctx.stroke();}
   }
@@ -101,6 +123,7 @@
       return;
     }
     timing(quality==="perfect"?"PERFECT":"GOOD",quality==="perfect"?"perfect":"good");
+    updateScore(quality==="perfect"?1000:600);
     stepIndex++;
     if(stepIndex>=lock.length){
       completed.push(lockIndex);stepIndex=0;lockIndex++;
@@ -154,6 +177,10 @@
   function update(now){
     if(!running||paused){lastFrame=now;requestAnimationFrame(update);return;}
     const t=(now-levelStart)/1000;
+    const countdown=levels[levelIndex].overload?75:levels[levelIndex].resonance&&!levels[levelIndex].reactor?60:levels[levelIndex].reactor?50:null;
+    $("countdownStatus").textContent=countdown?`TIMER: ${Math.max(0,Math.ceil(countdown-t))}s`:"TIMER: --";
+    $("empStatus").textContent=empUntil||empWarning?"EMP: ACTIVE/IMMINENT":"EMP: NOMINAL";
+    $("tremorStatus").textContent=tremorUntil||tremorWarning?"TREMOR: ACTIVE":"TREMOR: NOMINAL";
     if(levels[levelIndex].reactor){
       const remaining=Math.max(0,50-t);
       $("objective").textContent=`Reactor countdown: ${Math.ceil(remaining)}s — maximum hazard intensity`;
@@ -187,11 +214,13 @@
     lastFrame=now;requestAnimationFrame(update);
   }
   function startLevel(){
+    score=0;$("scoreText").textContent="000000";
     lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].reactor?48:levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
     document.querySelectorAll(".reactor-victory").forEach(el=>el.remove());
     levelStart=performance.now();rhythmStart=levelStart/1000;
-    $("endOverlay").classList.add("hidden");$("startOverlay").classList.add("hidden");
+    $("endOverlay").classList.add("hidden");$("mainOverlay").classList.add("hidden");$("levelSelectOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");
+    $("mineBoard").className="mine-board env-"+levelIndex;
     renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();
     $("levelName").textContent=levels[levelIndex].name;
     $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].reactor?"Reactor countdown: 50s — maximum hazards, scarce energy":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":levels[levelIndex].resonance?"Resonance countdown: 60s — reversed nodes require low intensity":"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals";
@@ -201,18 +230,39 @@
   }
   function endLevel(win,msg){
     if(!running)return;running=false;
+    if(win){
+      saveData.unlocked=Math.max(saveData.unlocked,Math.min(levels.length,levelIndex+2));
+      saveData.progress=Math.max(saveData.progress,levelIndex+1);
+      saveData.bestScores[levelIndex]=Math.max(saveData.bestScores[levelIndex],score);
+      writeSave();
+    }
     if(win&&levels[levelIndex].reactor){
       const victory=document.createElement("div");victory.className="reactor-victory";victory.innerHTML="<strong>COBALT CORE STABLE</strong><span>MASTER REACTOR ONLINE</span>";document.querySelector(".mine-board").appendChild(victory);
     }
-    $("endEyebrow").textContent=win?"SECTOR STATUS":"ARRAY FAILURE";
-    $("endTitle").textContent=win?(levelIndex<levels.length-1?"SECTOR COMPLETE":"SHIFT COMPLETE"):"LOCKOUT";
-    $("endCopy").textContent=msg;$("nextBtn").textContent=levelIndex<levels.length-1?"NEXT SECTOR":"PLAY AGAIN";
-    $("nextBtn").onclick=()=>{if(levelIndex<levels.length-1)levelIndex++;else levelIndex=0;startLevel();};
+    $("endEyebrow").textContent=win?(levelIndex===levels.length-1?"FINAL VICTORY":"SECTOR COMPLETE"):"GAME OVER";
+    $("endTitle").textContent=win?(levelIndex===levels.length-1?"REACTOR MASTERED":`LEVEL ${levelIndex+1} COMPLETE`):"LOCKOUT";
+    $("endCopy").textContent=msg+(win?` Score: ${score}`:"");
+    $("nextBtn").textContent=win?(levelIndex<levels.length-1?"NEXT LEVEL":"VICTORY"):"RESTART";
+    $("nextBtn").onclick=()=>{if(win&&levelIndex<levels.length-1){levelIndex++;startLevel();}else if(win&&levelIndex===levels.length-1){$("endOverlay").classList.add("hidden");showMain();}else startLevel();};
     $("retryBtn").onclick=startLevel;$("endOverlay").classList.remove("hidden");
   }
-  $("startBtn").onclick=startLevel;$("restartBtn").onclick=startLevel;
+  $("restartBtn").onclick=startLevel;
   $("pulseBtn").onclick=firePulse;$("intensity").oninput=e=>setIntensity(+e.target.value);
-  $("pauseBtn").onclick=()=>{if(!running)return;paused=!paused;$("pauseBtn").textContent=paused?"▶ RESUME":"Ⅱ PAUSE";if(paused){$("tremorOverlay").classList.remove("active");}};
+  function showMain(){running=false;paused=false;$("mainOverlay").classList.remove("hidden");$("levelSelectOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");}
+  function showLevelSelect(){
+    const grid=$("levelGrid");grid.innerHTML="";
+    levels.forEach((l,i)=>{
+      const locked=i+1>saveData.unlocked,b=document.createElement("button");b.className="level-card"+(locked?" locked":"");b.disabled=locked;
+      b.innerHTML=`<span>LEVEL ${i+1}</span><strong>${l.name}</strong><span>BEST ${saveData.bestScores[i]||0}</span>`;
+      b.onclick=()=>{levelIndex=i;startLevel();};grid.appendChild(b);
+    });
+    $("mainOverlay").classList.add("hidden");$("levelSelectOverlay").classList.remove("hidden");
+  }
+  $("playBtn").onclick=()=>{levelIndex=0;startLevel();};
+  $("continueBtn").onclick=()=>{levelIndex=Math.min(saveData.unlocked-1,levels.length-1);startLevel();};
+  $("levelSelectBtn").onclick=showLevelSelect;$("levelMenuBtn").onclick=showMain;$("endMenuBtn").onclick=showMain;$("pauseMenuBtn").onclick=showMain;
+  $("pauseRestartBtn").onclick=startLevel;$("resumeBtn").onclick=()=>{$("pauseOverlay").classList.add("hidden");paused=false;$("pauseBtn").textContent="Ⅱ PAUSE";};
+  $("pauseBtn").onclick=()=>{if(!running)return;if(!paused){paused=true;$("pauseOverlay").classList.remove("hidden");}else{$("pauseOverlay").classList.add("hidden");paused=false;}};
   window.addEventListener("keydown",e=>{
     if(e.code==="Space"){e.preventDefault();firePulse();}
     if(e.key>=1&&e.key<=8)selectNode(+e.key-1);

@@ -25,6 +25,7 @@
         <strong id="levelName">L-01 // BLUE SHAFT</strong>
         <div id="objective" class="objective">Activate all pin-lock mechanisms</div>
       </div>
+      <div class="score-panel"><span class="label">SCORE</span><strong id="scoreText">000000</strong></div>
       <div class="energy-panel">
         <div class="energy-label"><span>MAGNETIC ENERGY</span><strong id="energyText">100%</strong></div>
         <div class="energy-track"><div id="energyFill" class="energy-fill"></div></div>
@@ -33,6 +34,9 @@
       <div class="integrity-panel">
         <span class="label">LOCK INTEGRITY</span>
         <div id="integrityPips" class="integrity-pips"></div>
+      </div>
+      <div class="status-strip">
+        <span id="empStatus">EMP: NOMINAL</span><span id="tremorStatus">TREMOR: NOMINAL</span><span id="countdownStatus">TIMER: --</span>
       </div>
     </section>
 
@@ -98,13 +102,25 @@
     </section>
   </main>
 
-  <div id="startOverlay" class="modal-overlay">
+  <div id="mainOverlay" class="modal-overlay">
     <div class="modal start-modal">
       <div class="modal-eyebrow">COBALT EXTRACTION ARRAY</div>
       <h2>COBALT SOLENOID</h2>
       <p>Route magnetic pulses through the solenoid array. Match the highlighted node sequence on the rhythm cue, manage energy, and activate every pin-lock.</p>
       <div class="start-instructions"><b>1</b> Select a node <b>2</b> Match the sequence <b>3</b> Fire on the beat</div>
-      <button id="startBtn" class="primary-btn">BEGIN SHIFT</button>
+      <button id="playBtn" class="primary-btn">PLAY</button>
+      <button id="continueBtn" class="primary-btn">CONTINUE</button>
+      <button id="levelSelectBtn" class="secondary-btn">LEVEL SELECT</button>
+    </div>
+  </div>
+
+  <div id="levelSelectOverlay" class="modal-overlay hidden">
+    <div class="modal level-select-modal"><div class="modal-eyebrow">SECTOR DIRECTORY</div><h2>LEVEL SELECT</h2><div id="levelGrid" class="level-grid"></div><button id="levelMenuBtn" class="secondary-btn">MAIN MENU</button></div>
+  </div>
+
+  <div id="pauseOverlay" class="modal-overlay hidden">
+    <div class="modal"><div class="modal-eyebrow">ARRAY SUSPENDED</div><h2>PAUSED</h2>
+      <button id="resumeBtn" class="primary-btn">CONTINUE</button><button id="pauseRestartBtn" class="secondary-btn">RESTART</button><button id="pauseMenuBtn" class="secondary-btn">MAIN MENU</button>
     </div>
   </div>
 
@@ -115,6 +131,7 @@
       <p id="endCopy"></p>
       <button id="nextBtn" class="primary-btn">NEXT SECTOR</button>
       <button id="retryBtn" class="secondary-btn">RETRY</button>
+      <button id="endMenuBtn" class="secondary-btn">MAIN MENU</button>
     </div>
   </div>
   <script src="game.js"></script>
