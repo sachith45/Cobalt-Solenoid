@@ -17,11 +17,18 @@
     try{
       const raw=localStorage.getItem(SAVE_KEY); if(!raw)return;
       const parsed=JSON.parse(raw);
-      if(!parsed||!Number.isInteger(parsed.unlocked)||parsed.unlocked<1||parsed.unlocked>7||!Array.isArray(parsed.bestScores)||parsed.bestScores.length!==7)return;
-      saveData={unlocked:parsed.unlocked,bestScores:parsed.bestScores.map(v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0),progress:Number.isFinite(parsed.progress)?Math.max(0,parsed.progress):0};
-    }catch{saveData={unlocked:1,bestScores:Array(7).fill(0),progress:0};}
+      const validUnlocked=Number.isInteger(parsed?.unlocked)&&parsed.unlocked>=1&&parsed.unlocked<=7;
+      const validScores=Array.isArray(parsed?.bestScores)&&parsed.bestScores.length===7&&parsed.bestScores.every(v=>Number.isFinite(v)&&v>=0);
+      const validProgress=Number.isFinite(parsed?.progress)&&parsed.progress>=0;
+      if(!validUnlocked||!validScores||!validProgress) throw new Error("Invalid save");
+      saveData={unlocked:parsed.unlocked,bestScores:parsed.bestScores.map(v=>Math.floor(v)),progress:Math.floor(parsed.progress)};
+    }catch{resetSave(false);}
   }
   function writeSave(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(saveData));}catch{}}
+  function resetSave(persist=true){
+    saveData={unlocked:1,bestScores:Array(7).fill(0),progress:0};
+    if(persist){try{localStorage.removeItem(SAVE_KEY);}catch{}}
+  }
   loadSave();
   function updateScore(points){score+=points;$("scoreText").textContent=String(score).padStart(6,"0");}
 
@@ -294,13 +301,18 @@
     const grid=$("levelGrid");grid.innerHTML="";
     levels.forEach((l,i)=>{
       const locked=i+1>saveData.unlocked,b=document.createElement("button");b.className="level-card"+(locked?" locked":"");b.disabled=locked;
-      b.innerHTML=`<span>LEVEL ${i+1}</span><strong>${l.name}</strong><span>BEST ${saveData.bestScores[i]||0}</span>`;
+      b.innerHTML=`<span>${locked?"🔒 ":""}LEVEL ${i+1}</span><strong>${l.name}</strong><span>${locked?"LOCKED":`BEST ${saveData.bestScores[i]||0}`}</span>`;
       b.onclick=()=>{levelIndex=i;startLevel();};grid.appendChild(b);
     });
     $("mainOverlay").classList.add("hidden");$("levelSelectOverlay").classList.remove("hidden");
   }
   $("playBtn").onclick=()=>{levelIndex=0;startLevel();};
-  $("continueBtn").onclick=()=>{levelIndex=Math.min(saveData.unlocked-1,levels.length-1);startLevel();};
+  $("continueBtn").onclick=()=>{levelIndex=Math.min(saveData.progress,saveData.unlocked-1,levels.length-1);startLevel();};
+  function resetProgress(){
+    resetSave(true);
+    if(gameState==="levelSelect")showLevelSelect();
+  }
+  $("resetProgressBtn").onclick=resetProgress;$("resetProgressSelectBtn").onclick=resetProgress;
   $("levelSelectBtn").onclick=showLevelSelect;$("levelMenuBtn").onclick=showMain;$("endMenuBtn").onclick=showMain;$("pauseMenuBtn").onclick=showMain;
   $("pauseRestartBtn").onclick=startLevel;$("resumeBtn").onclick=()=>{$("pauseOverlay").classList.add("hidden");paused=false;setGameState("playing");$("pauseBtn").textContent="Ⅱ PAUSE";};
   $("pauseBtn").onclick=()=>{
