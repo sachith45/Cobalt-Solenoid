@@ -286,7 +286,7 @@
   $("pulseBtn").onclick=firePulse;$("intensity").oninput=e=>setIntensity(+e.target.value);
   $("finalMenuBtn").onclick=()=>{$("finalVictoryOverlay").classList.add("hidden");showMain();};
   $("finalRestartBtn").onclick=()=>{$("finalVictoryOverlay").classList.add("hidden");levelIndex=6;startLevel();};
-  function showMain(){setGameState("menu");running=false;paused=false;$("mainOverlay").classList.remove("hidden");$("levelSelectOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");}
+  function showMain(){setGameState("menu");running=false;paused=false;$("mainOverlay").classList.remove("hidden");$("levelSelectOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");$("finalVictoryOverlay").classList.add("hidden");}
   function showLevelSelect(){
     setGameState("levelSelect");
     const grid=$("levelGrid");grid.innerHTML="";
