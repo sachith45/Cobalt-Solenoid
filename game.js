@@ -5,7 +5,8 @@
     { tutorial:true, name:"L-01 // MAGNETIC AWAKENING", tempo:760, nodes:["S-01","S-02"], locks:[["S-01","S-02"],["S-02","S-01"]] },
     { empOnly:true, name:"L-02 // EMP INTERFERENCE", tempo:720, nodes:["S-01","S-02","S-03"], locks:[["S-01","S-02","S-03"],["S-03","S-01","S-02"],["S-02","S-03","S-01"]] },
     { tremorChallenge:true, noEmp:true, name:"L-03 // ORE TREMOR CHALLENGE", tempo:690, nodes:["S-01","S-02","S-03","S-04"], locks:[["S-01","S-03","S-02","S-04"],["S-04","S-02","S-01","S-03"],["S-02","S-04","S-03","S-01"],["S-03","S-01","S-04","S-02"]] },
-    { overload:true, name:"L-04 // SOLENOID OVERLOAD", tempo:630, nodes:["S-01","S-02","S-03","S-04","S-05"], locks:[["S-01","S-04","S-02","S-05","S-03"],["S-05","S-02","S-04","S-01","S-03"],["S-03","S-01","S-05","S-02","S-04"],["S-04","S-03","S-01","S-05","S-02"],["S-02","S-05","S-03","S-04","S-01"]] }
+    { overload:true, name:"L-04 // SOLENOID OVERLOAD", tempo:630, nodes:["S-01","S-02","S-03","S-04","S-05"], locks:[["S-01","S-04","S-02","S-05","S-03"],["S-05","S-02","S-04","S-01","S-03"],["S-03","S-01","S-05","S-02","S-04"],["S-04","S-03","S-01","S-05","S-02"],["S-02","S-05","S-03","S-04","S-01"]] },
+    { cascade:true, name:"L-05 // CASCADE FAULT", tempo:560, nodes:["S-01","S-02","S-03","S-04","S-05","S-06"], locks:[["S-01","S-04","S-02","S-06","S-03","S-05"],["S-05","S-02","S-06","S-01","S-04","S-03"],["S-03","S-06","S-01","S-05","S-02","S-04"],["S-04","S-01","S-05","S-03","S-06","S-02"],["S-06","S-03","S-02","S-05","S-01","S-04"],["S-02","S-05","S-04","S-01","S-06","S-03"]] }
   ];
   let levelIndex=0, selected=0, intensity=50, energy=100, integrity=3, running=false, paused=false, pulseCooldown=0, lastPulse=-1000;
   let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, tremorStart=0, tremorZone=-1, nextEmp=0, nextTremor=0, lastNode=-1;
@@ -86,7 +87,9 @@
     pulseCooldown=.42; lastPulse=now;
     const lock=levels[levelIndex].locks[lockIndex], expected=lock[stepIndex];
     let quality="miss";
-    if(dist<.075)quality="perfect"; else if(dist<.17)quality="good";
+    const perfectWindow=levels[levelIndex].cascade?.055:.075;
+    const goodWindow=levels[levelIndex].cascade?.135:.17;
+    if(dist<perfectWindow)quality="perfect"; else if(dist<goodWindow)quality="good";
     if(quality==="miss" || levels[levelIndex].nodes[selected]!==expected){
       timing(quality==="miss"?"MISS":"WRONG NODE","miss"); integrity=Math.max(0,integrity-1); renderIntegrity();
       if(integrity===0)endLevel(false,"Lock integrity reached zero. The array has been isolated.");
@@ -107,24 +110,31 @@
   function scheduleEvents(now){
     if(levels[levelIndex].tutorial) return;
     if(!levels[levelIndex].noEmp){
-      if(!nextEmp) nextEmp=now+9000+Math.random()*5000;
-      if(!empWarning&&now>nextEmp-3000&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP INTERFERENCE WARNING");}
-      if(now>=nextEmp){ triggerEmp(now);nextEmp=now+12000+Math.random()*7000;empWarning=false; }
+      if(!nextEmp) nextEmp=now+(levels[levelIndex].cascade?6500:9000)+Math.random()*3000;
+      if(!empWarning&&now>nextEmp-(levels[levelIndex].cascade?2200:3000)&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP CASCADE WARNING");}
+      if(now>=nextEmp){ triggerEmp(now);nextEmp=now+(levels[levelIndex].cascade?7500:12000)+Math.random()*4000;empWarning=false; }
     }
-    if(!nextTremor&&!levels[levelIndex].empOnly) nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload?8000:15000)+Math.random()*5000;
+    if(!nextTremor&&!levels[levelIndex].empOnly) nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade?7500:15000)+Math.random()*5000;
     if(!levels[levelIndex].empOnly){
       if(!tremorWarning&&now>nextTremor-3500&&now<nextTremor){tremorWarning=true;tremorAt=nextTremor;$("tremorOverlay").classList.add("active");log("ORE TREMOR INBOUND");}
-      if(now>=nextTremor){triggerTremor(now);nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload?11000:17000)+Math.random()*5000;tremorWarning=false;}
+      if(now>=nextTremor){triggerTremor(now);nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade?10000:17000)+Math.random()*5000;tremorWarning=false;}
     }
   }
   function triggerEmp(now){
-    empUntil=now+5200;const i=lastNode>=0?lastNode:selected;lastNode=i;
-    const el=document.querySelectorAll(".solenoid")[i];if(el){el.classList.add("disabled");$("empOverlay").classList.add("active");$("empTarget").textContent="NODE "+levels[levelIndex].nodes[i]+" LOCKED";$("empTimer").textContent="AUTO-RESTORE 5.2s";}
-    log(`EMP LOCKOUT: ${levels[levelIndex].nodes[i]}`);
+    empUntil=now+(levels[levelIndex].cascade?6200:5200);
+    const i=lastNode>=0?lastNode:selected;lastNode=i;
+    const els=document.querySelectorAll(".solenoid");
+    [i,levels[levelIndex].cascade?(i+1)%els.length:-1].forEach(index=>{
+      if(index>=0&&els[index])els[index].classList.add("disabled");
+    });
+    $("empOverlay").classList.add("active");
+    $("empTarget").textContent=levels[levelIndex].cascade?"NODES "+levels[levelIndex].nodes[i]+" + "+levels[levelIndex].nodes[(i+1)%els.length]+" LOCKED":"NODE "+levels[levelIndex].nodes[i]+" LOCKED";
+    $("empTimer").textContent=`AUTO-RESTORE ${(levels[levelIndex].cascade?6.2:5.2).toFixed(1)}s`;
+    log(`EMP ${levels[levelIndex].cascade?"CASCADE ":""}LOCKOUT: ${levels[levelIndex].nodes[i]}`+(levels[levelIndex].cascade?" + "+levels[levelIndex].nodes[(i+1)%els.length]: ""));
   }
   function triggerTremor(now){
     tremorUntil=now+(levels[levelIndex].tremorChallenge?6000:4800);tremorStart=now;tremorAt=now;
-    if(levels[levelIndex].tremorChallenge||levels[levelIndex].overload){setTremorZone(now);log("TREMOR: AFFECTED ZONE NOW MOVING");}
+    if(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade){setTremorZone(now);log("TREMOR: AFFECTED ZONE NOW MOVING");}
     else {document.querySelectorAll(".solenoid").forEach((el,i)=>{const p=nodePositions(levels[levelIndex].nodes.length)[i];if(p.x>.62)el.classList.add("tremor");});log("TREMOR: RIGHT SHAFT DISRUPTED");}
   }
   function setTremorZone(now){
@@ -147,12 +157,13 @@
     pulseCooldown=Math.max(0,pulseCooldown-.016);
     $("cooldownFill").style.width=(pulseCooldown<=0?100:100-pulseCooldown/420*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
-    energy=Math.min(100,energy+(levels[levelIndex].overload?.25:.85)/60);updateEnergy();
+    if(levels[levelIndex].cascade&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-.055);
+    energy=Math.min(100,energy+(levels[levelIndex].overload||levels[levelIndex].cascade?0:.85)/60);updateEnergy();
     scheduleEvents(now);
     if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${Math.max(0,(empUntil-now)/1000).toFixed(1)}s`; if(now>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
     if(tremorWarning){$("tremorTimer").textContent=Math.max(0,(tremorAt-now)/1000).toFixed(1)+"s";}
     if(tremorUntil){
-      if((levels[levelIndex].tremorChallenge||levels[levelIndex].overload)&&Math.floor((now-tremorStart)/1100)!=(tremorZone<0?-1:tremorZone))setTremorZone(now);
+      if((levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade)&&Math.floor((now-tremorStart)/1100)!=(tremorZone<0?-1:tremorZone))setTremorZone(now);
       $("tremorTimer").textContent="ZONE ACTIVE "+Math.max(0,(tremorUntil-now)/1000).toFixed(1)+"s";
       if(now>=tremorUntil){document.querySelectorAll(".solenoid.tremor").forEach(el=>el.classList.remove("tremor"));tremorUntil=0;$("tremorOverlay").classList.remove("active");log("TREMOR SUBSIDED");}
     }
@@ -167,7 +178,7 @@
     $("endOverlay").classList.add("hidden");$("startOverlay").classList.add("hidden");
     renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();
     $("levelName").textContent=levels[levelIndex].name;
-    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].tremorChallenge?"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals":"Activate all pin-lock mechanisms";
+    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals";
     log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
     if(levels[levelIndex].tutorial) log("TUTORIAL: select node shown in sequence");
     requestAnimationFrame(update);
