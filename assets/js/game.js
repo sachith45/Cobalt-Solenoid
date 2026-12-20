@@ -1,15 +1,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const levels = [
-    { tutorial:true, name:"L-01 // MAGNETIC AWAKENING", tempo:760, nodes:["S-01","S-02"], locks:[["S-01","S-02"],["S-02","S-01"]] },
-    { empOnly:true, name:"L-02 // EMP INTERFERENCE", tempo:720, nodes:["S-01","S-02","S-03"], locks:[["S-01","S-02","S-03"],["S-03","S-01","S-02"],["S-02","S-03","S-01"]] },
-    { tremorChallenge:true, noEmp:true, name:"L-03 // ORE TREMOR CHALLENGE", tempo:690, nodes:["S-01","S-02","S-03","S-04"], locks:[["S-01","S-03","S-02","S-04"],["S-04","S-02","S-01","S-03"],["S-02","S-04","S-03","S-01"],["S-03","S-01","S-04","S-02"]] },
-    { overload:true, name:"L-04 // SOLENOID OVERLOAD", tempo:630, nodes:["S-01","S-02","S-03","S-04","S-05"], locks:[["S-01","S-04","S-02","S-05","S-03"],["S-05","S-02","S-04","S-01","S-03"],["S-03","S-01","S-05","S-02","S-04"],["S-04","S-03","S-01","S-05","S-02"],["S-02","S-05","S-03","S-04","S-01"]] },
-    { cascade:true, name:"L-05 // CASCADE FAULT", tempo:560, nodes:["S-01","S-02","S-03","S-04","S-05","S-06"], locks:[["S-01","S-04","S-02","S-06","S-03","S-05"],["S-05","S-02","S-06","S-01","S-04","S-03"],["S-03","S-06","S-01","S-05","S-02","S-04"],["S-04","S-01","S-05","S-03","S-06","S-02"],["S-06","S-03","S-02","S-05","S-01","S-04"],["S-02","S-05","S-04","S-01","S-06","S-03"]] },
-    { resonance:true, name:"L-06 // RESONANCE DEPTHS", tempo:520, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07"], locks:[["S-02","S-05","S-01","S-07","S-03","S-06","S-04"],["S-06","S-01","S-04","S-07","S-02","S-05","S-03"],["S-03","S-07","S-05","S-01","S-06","S-04","S-02"],["S-07","S-02","S-04","S-06","S-01","S-03","S-05"],["S-04","S-06","S-02","S-05","S-07","S-01","S-03"],["S-05","S-03","S-07","S-02","S-04","S-06","S-01"],["S-01","S-07","S-03","S-05","S-02","S-06","S-04"]] },
-    { reactor:true, resonance:true, cascade:true, name:"L-07 // MASTER COBALT REACTOR", tempo:480, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07","S-08"], locks:[["S-01","S-08","S-03","S-06","S-02","S-07","S-04","S-05"],["S-05","S-02","S-07","S-01","S-08","S-04","S-06","S-03"],["S-03","S-06","S-08","S-02","S-05","S-01","S-07","S-04"],["S-08","S-04","S-01","S-07","S-03","S-06","S-02","S-05"],["S-02","S-07","S-05","S-03","S-08","S-01","S-04","S-06"],["S-06","S-01","S-04","S-08","S-02","S-07","S-05","S-03"],["S-04","S-08","S-06","S-01","S-03","S-05","S-02","S-07"],["S-07","S-03","S-02","S-06","S-04","S-08","S-01","S-05"]] }
-  ];
+  const levels=window.LEVELS;
   let levelIndex=0, selected=0, intensity=50, energy=100, integrity=3, running=false, paused=false, pulseCooldown=0, lastPulse=-1000;
   let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, tremorStart=0, tremorZone=-1, nextEmp=0, nextTremor=0, lastNode=-1;
   let levelStart=0, totalMiss=0;
