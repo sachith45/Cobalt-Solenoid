@@ -2,7 +2,7 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const levels = [
-    { name:"L-01 // BLUE SHAFT", tempo:760, nodes:["S-01","S-02","S-03","S-04","S-05","S-06"], locks:[["S-02","S-04","S-01"],["S-05","S-03","S-06"],["S-01","S-06","S-04"]] },
+    { tutorial:true, name:"L-01 // MAGNETIC AWAKENING", tempo:760, nodes:["S-01","S-02"], locks:[["S-01","S-02"],["S-02","S-01"]] },
     { name:"L-02 // AZURE DEEP", tempo:680, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07"], locks:[["S-03","S-01","S-07","S-02"],["S-06","S-04","S-02","S-05"],["S-07","S-03","S-06","S-01"]] },
     { name:"L-03 // KRAKEN CORE", tempo:610, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07","S-08"], locks:[["S-02","S-08","S-04","S-06"],["S-05","S-01","S-07","S-03","S-08"],["S-08","S-06","S-02","S-04","S-01"]] }
   ];
@@ -99,6 +99,7 @@
     clearTimeout(timing._t); timing._t=setTimeout(()=>{$("timingResult").textContent="AWAITING PULSE";$("timingResult").style.color="var(--cyan)";},700);
   }
   function scheduleEvents(now){
+    if(levels[levelIndex].tutorial) return;
     if(!nextEmp) nextEmp=now+9000+Math.random()*5000;
     if(!nextTremor) nextTremor=now+15000+Math.random()*7000;
     if(!empWarning&&now>nextEmp-3000&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP INTERFERENCE WARNING");}
@@ -137,7 +138,11 @@
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
     levelStart=performance.now()/1000;rhythmStart=levelStart;
     $("endOverlay").classList.add("hidden");$("startOverlay").classList.add("hidden");
-    renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
+    renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();
+    $("levelName").textContent=levels[levelIndex].name;
+    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":"Activate all pin-lock mechanisms";
+    log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
+    if(levels[levelIndex].tutorial) log("TUTORIAL: select node shown in sequence");
     requestAnimationFrame(update);
   }
   function endLevel(win,msg){
