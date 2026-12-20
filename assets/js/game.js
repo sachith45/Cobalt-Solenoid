@@ -272,6 +272,7 @@
     }
     if(win&&levels[levelIndex].reactor){
       const victory=document.createElement("div");victory.className="reactor-victory";victory.innerHTML="<strong>COBALT CORE STABLE</strong><span>MASTER REACTOR ONLINE</span>";document.querySelector(".mine-board").appendChild(victory);
+      setTimeout(()=>{victory.remove();$("endOverlay").classList.add("hidden");$("finalVictoryOverlay").classList.remove("hidden");},2800);
     }
     setGameState(win?(levelIndex===levels.length-1?"victory":"levelComplete"):"gameOver");
     $("endEyebrow").textContent=win?(levelIndex===levels.length-1?"FINAL VICTORY":"SECTOR COMPLETE"):"GAME OVER";
@@ -283,6 +284,8 @@
   }
   $("restartBtn").onclick=startLevel;
   $("pulseBtn").onclick=firePulse;$("intensity").oninput=e=>setIntensity(+e.target.value);
+  $("finalMenuBtn").onclick=()=>{$("finalVictoryOverlay").classList.add("hidden");showMain();};
+  $("finalRestartBtn").onclick=()=>{$("finalVictoryOverlay").classList.add("hidden");levelIndex=6;startLevel();};
   function showMain(){setGameState("menu");running=false;paused=false;$("mainOverlay").classList.remove("hidden");$("levelSelectOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");}
   function showLevelSelect(){
     setGameState("levelSelect");
