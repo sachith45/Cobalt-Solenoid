@@ -52,3 +52,60 @@ window.EmpHazardSystem = class {
     log(`EMP LOCKOUT: ${names}`);
   }
 };
+
+window.TremorHazardSystem = class {
+  constructor(){this.reset();}
+  reset(){this.nextAt=0;this.warning=false;this.activeUntil=0;this.startAt=0;this.zone=-1;}
+  enabled(level){return !!(level.challenge?.tremors || level.tremorChallenge || level.overload || level.cascade || level.resonance);}
+  update(now,level,log){
+    if(!this.enabled(level)||level.empOnly)return;
+    if(!this.nextAt)this.nextAt=now+12000;
+    if(!this.warning&&now>=this.nextAt-3000&&now<this.nextAt){
+      this.warning=true;
+      const overlay=document.getElementById("tremorOverlay");
+      overlay?.classList.add("active");
+      document.getElementById("tremorCopy").textContent="EVACUATE MARKED ZONES";
+      log("ORE TREMOR INBOUND");
+    }
+    if(this.warning&&!this.activeUntil){
+      document.getElementById("tremorTimer").textContent=`IMPACT IN ${Math.max(0,(this.nextAt-now)/1000).toFixed(1)}s`;
+      document.getElementById("tremorStatus").textContent="TREMOR: WARNING";
+    }
+    if(now>=this.nextAt&&!this.activeUntil){
+      this.start(now,level,log);
+      this.nextAt=now+14000;
+      this.warning=false;
+    }
+    if(this.activeUntil){
+      const zoneIndex=Math.floor((now-this.startAt)/1100)%Math.max(1,document.querySelectorAll(".solenoid").length);
+      if(zoneIndex!==this.zone)this.setZones(now,level);
+      document.getElementById("tremorTimer").textContent=`ZONE ACTIVE ${Math.max(0,(this.activeUntil-now)/1000).toFixed(1)}s`;
+      document.getElementById("tremorStatus").textContent="TREMOR: ACTIVE";
+      if(now>=this.activeUntil)this.end(level,log);
+    }
+  }
+  start(now,level,log){
+    this.startAt=now;this.activeUntil=now+5000;
+    this.setZones(now,level);
+    document.getElementById("mineBoard")?.classList.add("tremor-shake");
+    setTimeout(()=>document.getElementById("mineBoard")?.classList.remove("tremor-shake"),5000);
+    log("TREMOR: MOVING DISTURBANCE ACTIVE");
+  }
+  setZones(now,level){
+    const els=[...document.querySelectorAll(".solenoid")];
+    els.forEach(el=>el.classList.remove("tremor"));
+    if(!els.length)return;
+    this.zone=Math.floor((now-this.startAt)/1100)%els.length;
+    const affected=[this.zone,(this.zone+2)%els.length];
+    affected.forEach(i=>els[i]?.classList.add("tremor"));
+    document.getElementById("tremorCopy").textContent=`AFFECTED: ${affected.map(i=>level.nodes[i]).join(" / ")} — OTHER ZONES SAFE`;
+  }
+  end(level,log){
+    document.querySelectorAll(".solenoid.tremor").forEach(el=>el.classList.remove("tremor"));
+    document.getElementById("tremorOverlay")?.classList.remove("active");
+    document.getElementById("mineBoard")?.classList.remove("tremor-shake");
+    document.getElementById("tremorStatus").textContent="TREMOR: NOMINAL";
+    this.activeUntil=0;this.zone=-1;
+    log("TREMOR SUBSIDED");
+  }
+};

@@ -8,6 +8,7 @@
   let score=0;
   let solenoidNodes=[];
   const empHazards=new window.EmpHazardSystem();
+  const tremorHazards=new window.TremorHazardSystem();
   let gameState="menu";
   function setGameState(state){gameState=state;}
   const SAVE_KEY="cobaltSolenoidSave";
@@ -25,7 +26,7 @@
   function updateScore(points){score+=points;$("scoreText").textContent=String(score).padStart(6,"0");}
 
   function currentTempo(){
-    if(!levels[levelIndex].tremorChallenge) return levels[levelIndex].tempo;
+    if(!levels[levelIndex].tremorChallenge && !levels[levelIndex].overload && !levels[levelIndex].cascade && !levels[levelIndex].resonance && !levels[levelIndex].reactor) return levels[levelIndex].tempo;
     return levels[levelIndex].tempo*[1,.86,1.12,.94][(lockIndex+stepIndex)%4];
   }
 
@@ -205,25 +206,7 @@
   function scheduleEvents(now){
     if(levels[levelIndex].tutorial) return;
     empHazards.update(now,levels[levelIndex],lastNode,selected,log);
-    if(!nextTremor&&!levels[levelIndex].empOnly) nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?6500:15000)+Math.random()*5000;
-    if(!levels[levelIndex].empOnly){
-      if(!tremorWarning&&now>nextTremor-3500&&now<nextTremor){tremorWarning=true;tremorAt=nextTremor;$("tremorOverlay").classList.add("active");log("ORE TREMOR INBOUND");}
-      if(now>=nextTremor){triggerTremor(now);nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?9000:17000)+Math.random()*5000;tremorWarning=false;}
-    }
-  }
-  function triggerTremor(now){
-    tremorUntil=now+(levels[levelIndex].tremorChallenge?6000:4800);tremorStart=now;tremorAt=now;
-    if(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance){setTremorZone(now);log("TREMOR: AFFECTED ZONE NOW MOVING");}
-    else {document.querySelectorAll(".solenoid").forEach((el,i)=>{const p=nodePositions(levels[levelIndex].nodes.length)[i];if(p.x>.62)el.classList.add("tremor");});log("TREMOR: RIGHT SHAFT DISRUPTED");}
-  }
-  function setTremorZone(now){
-    const els=document.querySelectorAll(".solenoid");
-    els.forEach(el=>el.classList.remove("tremor"));
-    const zone=Math.floor((now-tremorStart)/1100)%els.length;
-    tremorZone=zone;
-    els[zone]?.classList.add("tremor");
-    els[(zone+2)%els.length]?.classList.add("tremor");
-    $("tremorCopy").textContent=`AFFECTED: ${levels[levelIndex].nodes[zone]} / ${levels[levelIndex].nodes[(zone+2)%els.length]} — OTHER ZONES SAFE`;
+    tremorHazards.update(now,levels[levelIndex],log);
   }
   function update(now){
     if(lastFrame===0)lastFrame=now;
@@ -235,7 +218,6 @@
     const countdown=levels[levelIndex].overload?75:levels[levelIndex].resonance&&!levels[levelIndex].reactor?60:levels[levelIndex].reactor?50:null;
     $("countdownStatus").textContent=countdown?`TIMER: ${Math.max(0,Math.ceil(countdown-t))}s`:"TIMER: --";
     $("empStatus").textContent=empUntil||empWarning?"EMP: ACTIVE/IMMINENT":"EMP: NOMINAL";
-    $("tremorStatus").textContent=tremorUntil||tremorWarning?"TREMOR: ACTIVE":"TREMOR: NOMINAL";
     if(levels[levelIndex].reactor){
       const remaining=Math.max(0,50-t);
       $("objective").textContent=`Reactor countdown: ${Math.ceil(remaining)}s — maximum hazard intensity`;
@@ -258,12 +240,6 @@
     const recovery=levels[levelIndex].reactor?0.08:levels[levelIndex].resonance?0.12:levels[levelIndex].cascade?0.25:levels[levelIndex].overload?0.35:0.85;
     energy=Math.min(100,energy+recovery*delta);updateEnergy();
     scheduleEvents(now);
-    if(tremorWarning){$("tremorTimer").textContent=Math.max(0,(tremorAt-now)/1000).toFixed(1)+"s";}
-    if(tremorUntil){
-      if((levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance)&&Math.floor((now-tremorStart)/1100)!=(tremorZone<0?-1:tremorZone))setTremorZone(now);
-      $("tremorTimer").textContent="ZONE ACTIVE "+Math.max(0,(tremorUntil-now)/1000).toFixed(1)+"s";
-      if(now>=tremorUntil){document.querySelectorAll(".solenoid.tremor").forEach(el=>el.classList.remove("tremor"));tremorUntil=0;$("tremorOverlay").classList.remove("active");log("TREMOR SUBSIDED");}
-    }
     const tempo=currentTempo()/1000, phase=((now/1000-rhythmStart)/tempo)%1;
     $("beatMarker").style.left=(50+Math.sin(phase*Math.PI*2)*48)+"%";
     requestAnimationFrame(update);
@@ -274,6 +250,7 @@
     lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].reactor?48:levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
     empHazards.reset();
+    tremorHazards.reset();
     document.querySelectorAll(".reactor-victory").forEach(el=>el.remove());
     levelStart=performance.now();rhythmStart=levelStart/1000;
     $("endOverlay").classList.add("hidden");$("mainOverlay").classList.add("hidden");$("levelSelectOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");
