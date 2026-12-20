@@ -7,7 +7,8 @@
     { tremorChallenge:true, noEmp:true, name:"L-03 // ORE TREMOR CHALLENGE", tempo:690, nodes:["S-01","S-02","S-03","S-04"], locks:[["S-01","S-03","S-02","S-04"],["S-04","S-02","S-01","S-03"],["S-02","S-04","S-03","S-01"],["S-03","S-01","S-04","S-02"]] },
     { overload:true, name:"L-04 // SOLENOID OVERLOAD", tempo:630, nodes:["S-01","S-02","S-03","S-04","S-05"], locks:[["S-01","S-04","S-02","S-05","S-03"],["S-05","S-02","S-04","S-01","S-03"],["S-03","S-01","S-05","S-02","S-04"],["S-04","S-03","S-01","S-05","S-02"],["S-02","S-05","S-03","S-04","S-01"]] },
     { cascade:true, name:"L-05 // CASCADE FAULT", tempo:560, nodes:["S-01","S-02","S-03","S-04","S-05","S-06"], locks:[["S-01","S-04","S-02","S-06","S-03","S-05"],["S-05","S-02","S-06","S-01","S-04","S-03"],["S-03","S-06","S-01","S-05","S-02","S-04"],["S-04","S-01","S-05","S-03","S-06","S-02"],["S-06","S-03","S-02","S-05","S-01","S-04"],["S-02","S-05","S-04","S-01","S-06","S-03"]] },
-    { resonance:true, name:"L-06 // RESONANCE DEPTHS", tempo:520, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07"], locks:[["S-02","S-05","S-01","S-07","S-03","S-06","S-04"],["S-06","S-01","S-04","S-07","S-02","S-05","S-03"],["S-03","S-07","S-05","S-01","S-06","S-04","S-02"],["S-07","S-02","S-04","S-06","S-01","S-03","S-05"],["S-04","S-06","S-02","S-05","S-07","S-01","S-03"],["S-05","S-03","S-07","S-02","S-04","S-06","S-01"],["S-01","S-07","S-03","S-05","S-02","S-06","S-04"]] }
+    { resonance:true, name:"L-06 // RESONANCE DEPTHS", tempo:520, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07"], locks:[["S-02","S-05","S-01","S-07","S-03","S-06","S-04"],["S-06","S-01","S-04","S-07","S-02","S-05","S-03"],["S-03","S-07","S-05","S-01","S-06","S-04","S-02"],["S-07","S-02","S-04","S-06","S-01","S-03","S-05"],["S-04","S-06","S-02","S-05","S-07","S-01","S-03"],["S-05","S-03","S-07","S-02","S-04","S-06","S-01"],["S-01","S-07","S-03","S-05","S-02","S-06","S-04"]] },
+    { reactor:true, resonance:true, cascade:true, name:"L-07 // MASTER COBALT REACTOR", tempo:480, nodes:["S-01","S-02","S-03","S-04","S-05","S-06","S-07","S-08"], locks:[["S-01","S-08","S-03","S-06","S-02","S-07","S-04","S-05"],["S-05","S-02","S-07","S-01","S-08","S-04","S-06","S-03"],["S-03","S-06","S-08","S-02","S-05","S-01","S-07","S-04"],["S-08","S-04","S-01","S-07","S-03","S-06","S-02","S-05"],["S-02","S-07","S-05","S-03","S-08","S-01","S-04","S-06"],["S-06","S-01","S-04","S-08","S-02","S-07","S-05","S-03"],["S-04","S-08","S-06","S-01","S-03","S-05","S-02","S-07"],["S-07","S-03","S-02","S-06","S-04","S-08","S-01","S-05"]] }
   ];
   let levelIndex=0, selected=0, intensity=50, energy=100, integrity=3, running=false, paused=false, pulseCooldown=0, lastPulse=-1000;
   let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, tremorStart=0, tremorZone=-1, nextEmp=0, nextTremor=0, lastNode=-1;
@@ -39,7 +40,7 @@
     levels[levelIndex].nodes.forEach((id,i)=>{
       const b=document.createElement("button"); b.className="solenoid"+(i===selected?" selected":""); b.dataset.index=i;
       b.style.left=(pts[i].x*100)+"%"; b.style.top=(pts[i].y*100)+"%";
-      const reversed=levels[levelIndex].resonance&&[1,3,5].includes(i);
+      const reversed=levels[levelIndex].resonance&&[1,3,5,7].includes(i);
       b.innerHTML=`<div class="ring"></div><span class="node-id">${id}${reversed?" ↺":""}</span><div class="charge"><i style="width:${78-(i%3)*11}%"></i></div><span class="node-name">${reversed?"REVERSE // LOW INTENSITY":"SOLENOID "+String(i+1).padStart(2,"0")}</span>`;
       b.onclick=()=>selectNode(i); holder.appendChild(b);
     });
@@ -82,7 +83,7 @@
     const el=[...document.querySelectorAll(".solenoid")][selected];
     if(el&&el.classList.contains("disabled")){timing("NODE EMP-LOCKED","miss");return;}
     if(el&&el.classList.contains("tremor")){timing("ZONE DISRUPTED","miss");return;}
-    const reversed=levels[levelIndex].resonance&&[1,3,5].includes(selected);
+    const reversed=levels[levelIndex].resonance&&[1,3,5,7].includes(selected);
     if(reversed&&intensity>35){timing("REVERSE NODE — LOW INTENSITY","miss");integrity=Math.max(0,integrity-1);renderIntegrity();if(integrity===0)endLevel(false,"Lock integrity reached zero. The resonance array has been isolated.");return;}
     const tempo=currentTempo()/1000, phase=((now-rhythmStart)/tempo)%1;
     const dist=Math.min(phase,1-phase);
@@ -91,8 +92,8 @@
     pulseCooldown=.42; lastPulse=now;
     const lock=levels[levelIndex].locks[lockIndex], expected=lock[stepIndex];
     let quality="miss";
-    const perfectWindow=levels[levelIndex].cascade?.055:.075;
-    const goodWindow=levels[levelIndex].cascade?.135:.17;
+    const perfectWindow=levels[levelIndex].reactor?.04:levels[levelIndex].cascade?.055:.075;
+    const goodWindow=levels[levelIndex].reactor?.105:levels[levelIndex].cascade?.135:.17;
     if(dist<perfectWindow)quality="perfect"; else if(dist<goodWindow)quality="good";
     if(quality==="miss" || levels[levelIndex].nodes[selected]!==expected){
       timing(quality==="miss"?"MISS":"WRONG NODE","miss"); integrity=Math.max(0,integrity-1); renderIntegrity();
@@ -114,9 +115,9 @@
   function scheduleEvents(now){
     if(levels[levelIndex].tutorial) return;
     if(!levels[levelIndex].noEmp){
-      if(!nextEmp) nextEmp=now+(levels[levelIndex].resonance?5500:levels[levelIndex].cascade?6500:9000)+Math.random()*3000;
+      if(!nextEmp) nextEmp=now+(levels[levelIndex].reactor?4200:levels[levelIndex].resonance?5500:levels[levelIndex].cascade?6500:9000)+Math.random()*2000;
       if(!empWarning&&now>nextEmp-(levels[levelIndex].cascade?2200:3000)&&now<nextEmp){empWarning=true;$("empOverlay").classList.add("active");$("empTarget").textContent="TARGET: "+levels[levelIndex].nodes[lastNode>=0?lastNode:selected];log("EMP CASCADE WARNING");}
-      if(now>=nextEmp){ triggerEmp(now);nextEmp=now+(levels[levelIndex].resonance?6500:levels[levelIndex].cascade?7500:12000)+Math.random()*4000;empWarning=false; }
+      if(now>=nextEmp){ triggerEmp(now);nextEmp=now+(levels[levelIndex].reactor?5200:levels[levelIndex].resonance?6500:levels[levelIndex].cascade?7500:12000)+Math.random()*2500;empWarning=false; }
     }
     if(!nextTremor&&!levels[levelIndex].empOnly) nextTremor=now+(levels[levelIndex].tremorChallenge||levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?6500:15000)+Math.random()*5000;
     if(!levels[levelIndex].empOnly){
@@ -125,15 +126,15 @@
     }
   }
   function triggerEmp(now){
-    empUntil=now+(levels[levelIndex].cascade?6200:5200);
+    empUntil=now+(levels[levelIndex].reactor?7200:levels[levelIndex].cascade?6200:5200);
     const i=lastNode>=0?lastNode:selected;lastNode=i;
     const els=document.querySelectorAll(".solenoid");
-    [i,levels[levelIndex].cascade?(i+1)%els.length:-1].forEach(index=>{
+    [i,levels[levelIndex].cascade?(i+1)%els.length:-1,levels[levelIndex].reactor?(i+3)%els.length:-1].forEach(index=>{
       if(index>=0&&els[index])els[index].classList.add("disabled");
     });
     $("empOverlay").classList.add("active");
-    $("empTarget").textContent=levels[levelIndex].cascade?"NODES "+levels[levelIndex].nodes[i]+" + "+levels[levelIndex].nodes[(i+1)%els.length]+" LOCKED":"NODE "+levels[levelIndex].nodes[i]+" LOCKED";
-    $("empTimer").textContent=`AUTO-RESTORE ${(levels[levelIndex].cascade?6.2:5.2).toFixed(1)}s`;
+    $("empTarget").textContent=levels[levelIndex].reactor?"REACTOR CASCADE: 3 NODE LOCKOUT":levels[levelIndex].cascade?"NODES "+levels[levelIndex].nodes[i]+" + "+levels[levelIndex].nodes[(i+1)%els.length]+" LOCKED":"NODE "+levels[levelIndex].nodes[i]+" LOCKED";
+    $("empTimer").textContent=`AUTO-RESTORE ${(levels[levelIndex].reactor?7.2:levels[levelIndex].cascade?6.2:5.2).toFixed(1)}s`;
     log(`EMP ${levels[levelIndex].cascade?"CASCADE ":""}LOCKOUT: ${levels[levelIndex].nodes[i]}`+(levels[levelIndex].cascade?" + "+levels[levelIndex].nodes[(i+1)%els.length]: ""));
   }
   function triggerTremor(now){
@@ -153,7 +154,12 @@
   function update(now){
     if(!running||paused){lastFrame=now;requestAnimationFrame(update);return;}
     const t=(now-levelStart)/1000;
-    if(levels[levelIndex].resonance){
+    if(levels[levelIndex].reactor){
+      const remaining=Math.max(0,50-t);
+      $("objective").textContent=`Reactor countdown: ${Math.ceil(remaining)}s — maximum hazard intensity`;
+      if(remaining<=0){endLevel(false,"The master reactor sequence expired.");return;}
+    }
+    if(levels[levelIndex].resonance&&!levels[levelIndex].reactor){
       const remaining=Math.max(0,60-t);
       $("objective").textContent=`Resonance countdown: ${Math.ceil(remaining)}s — reversed nodes require low intensity`;
       if(remaining<=0){endLevel(false,"The resonance countdown expired. The deep array failed to stabilize.");return;}
@@ -166,7 +172,7 @@
     pulseCooldown=Math.max(0,pulseCooldown-.016);
     $("cooldownFill").style.width=(pulseCooldown<=0?100:100-pulseCooldown/420*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
-    if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].resonance?.075:.055));
+    if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055));
     energy=Math.min(100,energy+(levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?0:.85)/60);updateEnergy();
     scheduleEvents(now);
     if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${Math.max(0,(empUntil-now)/1000).toFixed(1)}s`; if(now>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
@@ -181,19 +187,22 @@
     lastFrame=now;requestAnimationFrame(update);
   }
   function startLevel(){
-    lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
+    lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].reactor?48:levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
     levelStart=performance.now();rhythmStart=levelStart/1000;
     $("endOverlay").classList.add("hidden");$("startOverlay").classList.add("hidden");
     renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();
     $("levelName").textContent=levels[levelIndex].name;
-    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":levels[levelIndex].resonance?"Resonance countdown: 60s — reversed nodes require low intensity":"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals";
+    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].reactor?"Reactor countdown: 50s — maximum hazards, scarce energy":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":levels[levelIndex].resonance?"Resonance countdown: 60s — reversed nodes require low intensity":"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals";
     log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
     if(levels[levelIndex].tutorial) log("TUTORIAL: select node shown in sequence");
     requestAnimationFrame(update);
   }
   function endLevel(win,msg){
     if(!running)return;running=false;
+    if(win&&levels[levelIndex].reactor){
+      const victory=document.createElement("div");victory.className="reactor-victory";victory.innerHTML="<strong>COBALT CORE STABLE</strong><span>MASTER REACTOR ONLINE</span>";document.querySelector(".mine-board").appendChild(victory);
+    }
     $("endEyebrow").textContent=win?"SECTOR STATUS":"ARRAY FAILURE";
     $("endTitle").textContent=win?(levelIndex<levels.length-1?"SECTOR COMPLETE":"SHIFT COMPLETE"):"LOCKOUT";
     $("endCopy").textContent=msg;$("nextBtn").textContent=levelIndex<levels.length-1?"NEXT SECTOR":"PLAY AGAIN";
