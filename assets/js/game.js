@@ -127,6 +127,16 @@
     $("energyFill").style.width=energy+"%";$("energyText").textContent=Math.ceil(energy)+"%";
     $("energyWarning").textContent=energy<25?"LOW ENERGY — RECOVERY LIMITED":energy<50?"ENERGY RESERVE LOW":"ENERGY NOMINAL";
     $("energyWarning").classList.toggle("low",energy<50);
+    document.querySelector(".energy-panel")?.classList.toggle("critical",energy<25);
+  }
+  function pulseCost(){
+    return levels[levelIndex].resonance?.8+intensity*.006:10+intensity*.09;
+  }
+  function insufficientEnergyFeedback(cost){
+    timing(`INSUFFICIENT ENERGY — NEED ${cost.toFixed(1)}%`,"miss");
+    document.querySelector(".energy-panel")?.classList.remove("energy-flash");
+    void document.querySelector(".energy-panel")?.offsetWidth;
+    document.querySelector(".energy-panel")?.classList.add("energy-flash");
   }
   function createPulseEffect(){
     const board=$("mineBoard"), node=solenoidNodes[selected]?.element;
@@ -145,7 +155,8 @@
     if(!running||paused)return;
     const now=performance.now()/1000;
     if(pulseCooldown>0){timing("COOLDOWN","miss");return;}
-    if(energy<(12+intensity*.08)){timing("INSUFFICIENT ENERGY","miss");return;}
+    const cost=pulseCost();
+    if(energy<cost){insufficientEnergyFeedback(cost);return;}
     const el=[...document.querySelectorAll(".solenoid")][selected];
     if(el&&el.classList.contains("disabled")){timing("NODE EMP-LOCKED","miss");return;}
     if(el&&el.classList.contains("tremor")){timing("ZONE DISRUPTED","miss");return;}
@@ -153,7 +164,6 @@
     if(reversed&&intensity>35){timing("REVERSE NODE — LOW INTENSITY","miss");integrity=Math.max(0,integrity-1);renderIntegrity();if(integrity===0)endLevel(false,"Lock integrity reached zero. The resonance array has been isolated.");return;}
     const tempo=currentTempo()/1000, phase=((now-rhythmStart)/tempo)%1;
     const dist=Math.min(phase,1-phase);
-    const cost=levels[levelIndex].resonance?.8+intensity*.006:10+intensity*.09;
     energy=Math.max(0,energy-cost); updateEnergy();
     pulseCooldown=.42; lastPulse=now;
     createPulseEffect();
@@ -250,7 +260,8 @@
     $("cooldownFill").style.width=(pulseCooldown<=0?100:(1-pulseCooldown/.42)*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
     if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055)*60*delta);
-    energy=Math.min(100,energy+(levels[levelIndex].overload||levels[levelIndex].cascade||levels[levelIndex].resonance?0:.85)*delta);updateEnergy();
+    const recovery=levels[levelIndex].reactor?.08:levels[levelIndex].resonance?.12:levels[levelIndex].cascade?.25:levels[levelIndex].overload?.35:.85;
+    energy=Math.min(100,energy+recovery*delta);updateEnergy();
     scheduleEvents(now);
     if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${Math.max(0,(empUntil-now)/1000).toFixed(1)}s`; if(now>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
     if(tremorWarning){$("tremorTimer").textContent=Math.max(0,(tremorAt-now)/1000).toFixed(1)+"s";}
