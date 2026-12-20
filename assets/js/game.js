@@ -14,6 +14,8 @@
   let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, tremorStart=0, tremorZone=-1, nextEmp=0, nextTremor=0, lastNode=-1;
   let levelStart=0, totalMiss=0;
   let score=0;
+  let gameState="menu";
+  function setGameState(state){gameState=state;}
   const SAVE_KEY="cobaltSolenoidSave";
   let saveData={unlocked:1,bestScores:Array(7).fill(0),progress:0};
   function loadSave(){
@@ -233,6 +235,7 @@
     requestAnimationFrame(update);
   }
   function startLevel(){
+    setGameState("playing");
     score=0;$("scoreText").textContent="000000";
     lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].reactor?48:levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
@@ -257,6 +260,7 @@
     if(win&&levels[levelIndex].reactor){
       const victory=document.createElement("div");victory.className="reactor-victory";victory.innerHTML="<strong>COBALT CORE STABLE</strong><span>MASTER REACTOR ONLINE</span>";document.querySelector(".mine-board").appendChild(victory);
     }
+    setGameState(win?(levelIndex===levels.length-1?"victory":"levelComplete"):"gameOver");
     $("endEyebrow").textContent=win?(levelIndex===levels.length-1?"FINAL VICTORY":"SECTOR COMPLETE"):"GAME OVER";
     $("endTitle").textContent=win?(levelIndex===levels.length-1?"REACTOR MASTERED":`LEVEL ${levelIndex+1} COMPLETE`):"LOCKOUT";
     $("endCopy").textContent=msg+(win?` Score: ${score}`:"");
@@ -266,8 +270,9 @@
   }
   $("restartBtn").onclick=startLevel;
   $("pulseBtn").onclick=firePulse;$("intensity").oninput=e=>setIntensity(+e.target.value);
-  function showMain(){running=false;paused=false;$("mainOverlay").classList.remove("hidden");$("levelSelectOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");}
+  function showMain(){setGameState("menu");running=false;paused=false;$("mainOverlay").classList.remove("hidden");$("levelSelectOverlay").classList.add("hidden");$("endOverlay").classList.add("hidden");$("pauseOverlay").classList.add("hidden");}
   function showLevelSelect(){
+    setGameState("levelSelect");
     const grid=$("levelGrid");grid.innerHTML="";
     levels.forEach((l,i)=>{
       const locked=i+1>saveData.unlocked,b=document.createElement("button");b.className="level-card"+(locked?" locked":"");b.disabled=locked;
@@ -279,8 +284,8 @@
   $("playBtn").onclick=()=>{levelIndex=0;startLevel();};
   $("continueBtn").onclick=()=>{levelIndex=Math.min(saveData.unlocked-1,levels.length-1);startLevel();};
   $("levelSelectBtn").onclick=showLevelSelect;$("levelMenuBtn").onclick=showMain;$("endMenuBtn").onclick=showMain;$("pauseMenuBtn").onclick=showMain;
-  $("pauseRestartBtn").onclick=startLevel;$("resumeBtn").onclick=()=>{$("pauseOverlay").classList.add("hidden");paused=false;$("pauseBtn").textContent="Ⅱ PAUSE";};
-  $("pauseBtn").onclick=()=>{if(!running)return;if(!paused){paused=true;$("pauseOverlay").classList.remove("hidden");}else{$("pauseOverlay").classList.add("hidden");paused=false;}};
+  $("pauseRestartBtn").onclick=startLevel;$("resumeBtn").onclick=()=>{$("pauseOverlay").classList.add("hidden");paused=false;setGameState("playing");$("pauseBtn").textContent="Ⅱ PAUSE";};
+  $("pauseBtn").onclick=()=>{if(!running)return;if(!paused){paused=true;setGameState("paused");$("pauseOverlay").classList.remove("hidden");}else{$("pauseOverlay").classList.add("hidden");paused=false;setGameState("playing");}};
   window.addEventListener("keydown",e=>{
     if(e.code==="Space"){e.preventDefault();firePulse();}
     if(e.key>=1&&e.key<=8)selectNode(+e.key-1);
