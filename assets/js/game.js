@@ -119,6 +119,8 @@
     $("activeLock").querySelector(".lock-id").textContent=`L-${String.fromCharCode(65+lockIndex)}${lockIndex+1}`;
     $("sequence").innerHTML=seq.map((n,i)=>`<div class="seq-node ${i<stepIndex?"done":i===stepIndex?"current":""}">${n}</div>`).join("");
     $("lockProgress").style.setProperty("--progress",(stepIndex/seq.length*100)+"%");
+    $("pinMechanism").innerHTML=seq.map((_,i)=>`<i class="${i<stepIndex?"engaged":""}"></i>`).join("");
+    $("lockStatusRail").innerHTML=levels[levelIndex].locks.map((_,i)=>`<i class="${i<lockIndex?"complete":i===lockIndex?"active":""}" title="Lock ${i+1} ${i<lockIndex?"complete":"incomplete"}"></i>`).join("");
   }
   function renderIntegrity(){
     $("integrityPips").innerHTML=Array.from({length:3},(_,i)=>`<i class="pip ${i<integrity?"active":""}"></i>`).join("");
@@ -174,22 +176,38 @@
     const goodWindow=levels[levelIndex].reactor?.105:levels[levelIndex].cascade?.135:.17;
     if(dist<perfectWindow)quality="perfect"; else if(dist<goodWindow)quality="good";
     if(quality==="miss" || levels[levelIndex].nodes[selected]!==expected){
-      timing(quality==="miss"?"MISS":"WRONG NODE","miss"); integrity=Math.max(0,integrity-1); renderIntegrity();
+      timing(quality==="miss"?"MISS":"WRONG NODE","miss");pinFailure(); integrity=Math.max(0,integrity-1); renderIntegrity();
       if(integrity===0)endLevel(false,"Lock integrity reached zero. The array has been isolated.");
       return;
     }
     timing(quality==="perfect"?"PERFECT":"GOOD",quality==="perfect"?"perfect":"good");
+    pinSuccess();
     updateScore(quality==="perfect"?1000:600);
     stepIndex++;
     if(stepIndex>=lock.length){
       completed.push(lockIndex);stepIndex=0;lockIndex++;
+      $("activeLock").classList.remove("lock-success");void $("activeLock").offsetWidth;$("activeLock").classList.add("lock-success");
       log(`PIN-LOCK ${String.fromCharCode(64+lockIndex)} SEALED`);
-      if(lockIndex>=levels[levelIndex].locks.length){endLevel(true,`All pin-lock mechanisms activated in ${Math.round((performance.now()-levelStart)/1000)} seconds.`);return;}
+      if(lockIndex>=levels[levelIndex].locks.length){
+        $("lockStatusRail").innerHTML=levels[levelIndex].locks.map(()=>`<i class="complete"></i>`).join("");
+        $("lockCount").textContent=`${levels[levelIndex].locks.length} / ${levels[levelIndex].locks.length}`;
+        endLevel(true,`All pin-lock mechanisms activated in ${Math.round((performance.now()-levelStart)/1000)} seconds.`);return;
+      }
     } else log(`NODE ${levels[levelIndex].nodes[selected]} ACCEPTED`);
     renderLock();
   }
   function timing(text,type){ $("timingResult").textContent=text;$("timingResult").style.color=type==="miss"? "var(--red)":type==="good"?"var(--amber)":"var(--cyan)";
     clearTimeout(timing._t); timing._t=setTimeout(()=>{$("timingResult").textContent="AWAITING PULSE";$("timingResult").style.color="var(--cyan)";},700);
+  }
+  function pinFailure(){
+    const pins=$("pinMechanism").querySelectorAll("i");
+    pins[Math.min(stepIndex,pins.length-1)]?.classList.add("failed");
+    const nodes=$("sequence").querySelectorAll(".seq-node");
+    nodes[Math.min(stepIndex,nodes.length-1)]?.classList.add("failed");
+  }
+  function pinSuccess(){
+    const pins=$("pinMechanism").querySelectorAll("i");
+    pins[Math.min(stepIndex,pins.length-1)]?.classList.add("engaged");
   }
   function scheduleEvents(now){
     if(levels[levelIndex].tutorial) return;
