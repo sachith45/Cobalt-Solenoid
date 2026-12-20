@@ -40,8 +40,9 @@ window.EmpHazardSystem = class {
     this.lockUntil=now+duration;this.effectUntil=now+650;
     const els=[...document.querySelectorAll(".solenoid")];
     const indices=[target];
-    if(level.cascade||level.reactor)indices.push((target+1)%els.length);
-    if(level.reactor)indices.push((target+3)%els.length);
+    const chainCount=level.challenge?.empChain||((level.cascade||level.reactor)?2:1);
+    for(let chain=1;chain<chainCount;chain++)indices.push((target+chain)%els.length);
+    if(level.reactor&&chainCount<3)indices.push((target+3)%els.length);
     indices.forEach(i=>els[i]?.classList.add("disabled"));
     const names=indices.map(i=>level.nodes[i]).join(" + ");
     document.getElementById("empOverlay")?.classList.add("active");

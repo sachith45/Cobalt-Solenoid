@@ -157,8 +157,9 @@
     const el=[...document.querySelectorAll(".solenoid")][selected];
     if(el&&el.classList.contains("disabled")){timing("NODE EMP-LOCKED","miss");return;}
     if(el&&el.classList.contains("tremor")){timing("ZONE DISRUPTED","miss");return;}
-    const reversed=levels[levelIndex].resonance&&[1,3,5,7].includes(selected);
-    if(reversed&&intensity>35){timing("REVERSE NODE — LOW INTENSITY","miss");integrity=Math.max(0,integrity-1);renderIntegrity();if(integrity===0)endLevel(false,"Lock integrity reached zero. The resonance array has been isolated.");return;}
+    const reversedNodes=levels[levelIndex].challenge?.reversedNodes||(levels[levelIndex].resonance?[1,3,5,7]:[]);
+    const lowLimit=levels[levelIndex].challenge?.lowIntensityLimit||35;
+    if(reversedNodes.includes(selected)&&intensity>lowLimit){timing("REVERSE NODE — LOW INTENSITY","miss");integrity=Math.max(0,integrity-1);renderIntegrity();if(integrity===0)endLevel(false,"Lock integrity reached zero. The resonance array has been isolated.");return;}
     const tempo=currentTempo()/1000, phase=((now-rhythmStart)/tempo)%1;
     const dist=Math.min(phase,1-phase);
     energy=Math.max(0,energy-cost); updateEnergy();
@@ -167,8 +168,8 @@
     document.querySelectorAll(".plunger").forEach((plunger,i)=>{plunger.classList.remove("firing");void plunger.offsetWidth;plunger.classList.add("firing");setTimeout(()=>plunger.classList.remove("firing"),420+i*20);});
     const lock=levels[levelIndex].locks[lockIndex], expected=lock[stepIndex];
     let quality="miss";
-    const perfectWindow=levels[levelIndex].reactor?.04:levels[levelIndex].cascade?.055:.075;
-    const goodWindow=levels[levelIndex].reactor?.105:levels[levelIndex].cascade?.135:.17;
+    const perfectWindow=levels[levelIndex].challenge?.timing?.perfect||(levels[levelIndex].reactor?.04:levels[levelIndex].cascade?.055:.075);
+    const goodWindow=levels[levelIndex].challenge?.timing?.good||(levels[levelIndex].reactor?.105:levels[levelIndex].cascade?.135:.17);
     if(dist<perfectWindow)quality="perfect"; else if(dist<goodWindow)quality="good";
     if(quality==="miss" || levels[levelIndex].nodes[selected]!==expected){
       timing(quality==="miss"?"MISS":"WRONG NODE","miss");pinFailure(); integrity=Math.max(0,integrity-1); renderIntegrity();
