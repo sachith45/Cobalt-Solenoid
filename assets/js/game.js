@@ -260,7 +260,7 @@
     $("cooldownFill").style.width=(pulseCooldown<=0?100:(1-pulseCooldown/.42)*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
     if((levels[levelIndex].cascade||levels[levelIndex].resonance)&&tremorUntil&&now<tremorUntil) energy=Math.max(0,energy-(levels[levelIndex].reactor?.12:levels[levelIndex].resonance?.075:.055)*60*delta);
-    const recovery=levels[levelIndex].reactor?.08:levels[levelIndex].resonance?.12:levels[levelIndex].cascade?.25:levels[levelIndex].overload?.35:.85;
+    const recovery=levels[levelIndex].reactor?0.08:levels[levelIndex].resonance?0.12:levels[levelIndex].cascade?0.25:levels[levelIndex].overload?0.35:0.85;
     energy=Math.min(100,energy+recovery*delta);updateEnergy();
     scheduleEvents(now);
     if(empUntil){$("empTimer").textContent=`AUTO-RESTORE ${Math.max(0,(empUntil-now)/1000).toFixed(1)}s`; if(now>=empUntil){document.querySelectorAll(".solenoid.disabled").forEach(el=>el.classList.remove("disabled"));empUntil=0;$("empOverlay").classList.remove("active");log("EMP LOCKOUT CLEARED");}}
