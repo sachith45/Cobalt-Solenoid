@@ -14,6 +14,7 @@
   let lockIndex=0, stepIndex=0, completed=[], rhythmStart=0, lastFrame=0, empUntil=0, empWarning=false, tremorUntil=0, tremorWarning=false, tremorAt=0, tremorStart=0, tremorZone=-1, nextEmp=0, nextTremor=0, lastNode=-1;
   let levelStart=0, totalMiss=0;
   let score=0;
+  let solenoidNodes=[];
   let gameState="menu";
   function setGameState(state){gameState=state;}
   const SAVE_KEY="cobaltSolenoidSave";
@@ -50,15 +51,28 @@
   function log(msg) {
     const el=$("systemLog"); const d=document.createElement("div"); d.textContent=`> ${msg}`; el.prepend(d); while(el.children.length>14) el.lastChild.remove();
   }
+  class Solenoid {
+    constructor(id,index,position,charge,parent){
+      this.id=id;this.index=index;this.position=position;this.charge=charge;
+      this.element=document.createElement("button");
+      this.element.className="solenoid";this.element.dataset.index=index;this.element.setAttribute("aria-label",`Select ${id}`);
+      this.element.style.left=(position.x*100)+"%";this.element.style.top=(position.y*100)+"%";
+      const reversed=levels[levelIndex].resonance&&[1,3,5,7].includes(index);
+      this.element.innerHTML=`<div class="ring"><i class="coil coil-a"></i><i class="coil coil-b"></i></div><span class="active-node-label">ACTIVE</span><span class="node-id">${id}${reversed?" ↺":""}</span><div class="charge"><i style="width:${charge}%"></i></div><span class="node-name">${reversed?"REVERSE // LOW INTENSITY":"SOLENOID "+String(index+1).padStart(2,"0")}</span>`;
+      this.element.addEventListener("click",()=>selectNode(index));
+      parent.appendChild(this.element);this.setSelected(index===selected);
+    }
+    setSelected(selected){
+      this.element.classList.toggle("selected",selected);
+      this.element.setAttribute("aria-pressed",selected?"true":"false");
+    }
+  }
   function renderNodes() {
     const holder=$("nodes"); holder.innerHTML="";
+    solenoidNodes=[];
     const pts=nodePositions(levels[levelIndex].nodes.length);
     levels[levelIndex].nodes.forEach((id,i)=>{
-      const b=document.createElement("button"); b.className="solenoid"+(i===selected?" selected":""); b.dataset.index=i;
-      b.style.left=(pts[i].x*100)+"%"; b.style.top=(pts[i].y*100)+"%";
-      const reversed=levels[levelIndex].resonance&&[1,3,5,7].includes(i);
-      b.innerHTML=`<div class="ring"></div><span class="node-id">${id}${reversed?" ↺":""}</span><div class="charge"><i style="width:${78-(i%3)*11}%"></i></div><span class="node-name">${reversed?"REVERSE // LOW INTENSITY":"SOLENOID "+String(i+1).padStart(2,"0")}</span>`;
-      b.onclick=()=>selectNode(i); holder.appendChild(b);
+      solenoidNodes.push(new Solenoid(id,i,pts[i],78-(i%3)*11,holder));
     });
   }
   function drawCables(now=performance.now()) {
@@ -96,7 +110,7 @@
     const el=[...document.querySelectorAll(".solenoid")][i];
     if(el&&el.classList.contains("disabled")){log(`NODE ${levels[levelIndex].nodes[i]} EMP LOCKOUT`);return;}
     selected=i; lastNode=i;
-    document.querySelectorAll(".solenoid").forEach((n,j)=>n.classList.toggle("selected",j===i));
+    solenoidNodes.forEach((node,j)=>node.setSelected(j===i));
     $("selectedNode").textContent=levels[levelIndex].nodes[i]; pulseCooldown=Math.min(pulseCooldown,.18);
   }
   function setIntensity(v){ intensity=Math.max(20,Math.min(100,v)); $("intensity").value=intensity;$("intensityValue").textContent=intensity+"%"; }
