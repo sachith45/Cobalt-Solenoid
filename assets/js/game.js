@@ -26,8 +26,9 @@
   function updateScore(points){score+=points;$("scoreText").textContent=String(score).padStart(6,"0");}
 
   function currentTempo(){
-    if(!levels[levelIndex].tremorChallenge && !levels[levelIndex].overload && !levels[levelIndex].cascade && !levels[levelIndex].resonance && !levels[levelIndex].reactor) return levels[levelIndex].tempo;
-    return levels[levelIndex].tempo*[1,.86,1.12,.94][(lockIndex+stepIndex)%4];
+    const intervals=levels[levelIndex].challenge?.pulseIntervals;
+    if(!intervals) return levels[levelIndex].tempo;
+    return levels[levelIndex].tempo*intervals[(lockIndex+stepIndex)%intervals.length];
   }
 
   function nodePositions(count) {
@@ -215,8 +216,10 @@
     drawCables(now);
     if(!running||paused){requestAnimationFrame(update);return;}
     const t=(now-levelStart)/1000;
-    const countdown=levels[levelIndex].overload?75:levels[levelIndex].resonance&&!levels[levelIndex].reactor?60:levels[levelIndex].reactor?50:null;
-    $("countdownStatus").textContent=countdown?`TIMER: ${Math.max(0,Math.ceil(countdown-t))}s`:"TIMER: --";
+    const countdown=levels[levelIndex].timeLimit;
+    const remaining=countdown?Math.max(0,countdown-t):null;
+    $("countdownStatus").textContent=remaining!==null?`TIMER: ${Math.ceil(remaining)}s`:"TIMER: --";
+    if(remaining!==null&&remaining<=0){endLevel(false,`${levels[levelIndex].name} timed out. The array was isolated.`);return;}
     $("empStatus").textContent=empUntil||empWarning?"EMP: ACTIVE/IMMINENT":"EMP: NOMINAL";
     if(levels[levelIndex].reactor){
       const remaining=Math.max(0,50-t);
@@ -228,11 +231,8 @@
       $("objective").textContent=`Resonance countdown: ${Math.ceil(remaining)}s — reversed nodes require low intensity`;
       if(remaining<=0){endLevel(false,"The resonance countdown expired. The deep array failed to stabilize.");return;}
     }
-    if(levels[levelIndex].overload){
-      const remaining=Math.max(0,75-t);
-      $("objective").textContent=`Overload countdown: ${Math.ceil(remaining)}s — EMP + tremors active`;
-      if(remaining<=0){endLevel(false,"The overload countdown expired. The solenoid array has been isolated.");return;}
-    }
+    if(levels[levelIndex].tremorChallenge) $("objective").textContent=`Ore tremors active — timer ${Math.ceil(remaining)}s`;
+    if(levels[levelIndex].overload) $("objective").textContent=`Overload countdown: ${Math.ceil(remaining)}s — EMP + tremors active`;
     pulseCooldown=Math.max(0,pulseCooldown-delta);
     $("cooldownFill").style.width=(pulseCooldown<=0?100:(1-pulseCooldown/.42)*100)+"%";
     if(pulseCooldown<=0) $("cooldownLabel").textContent="READY"; else $("cooldownLabel").textContent="COOLDOWN";
@@ -247,7 +247,7 @@
   function startLevel(){
     setGameState("playing");
     score=0;$("scoreText").textContent="000000";
-    lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].reactor?48:levels[levelIndex].overload?72:levels[levelIndex].resonance?64:100;integrity=3;pulseCooldown=0;paused=false;running=true;
+    lockIndex=0;stepIndex=0;completed=[];selected=0;energy=levels[levelIndex].startingEnergy??(levels[levelIndex].reactor?48:levels[levelIndex].resonance?64:100);integrity=3;pulseCooldown=0;paused=false;running=true;
     nextEmp=0;nextTremor=0;empWarning=false;tremorWarning=false;empUntil=0;tremorUntil=0;lastNode=-1;
     empHazards.reset();
     tremorHazards.reset();
@@ -257,7 +257,7 @@
     $("mineBoard").className="mine-board env-"+levelIndex;
     renderNodes();drawCables();renderLock();renderIntegrity();updateEnergy();
     $("levelName").textContent=levels[levelIndex].name;
-    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].reactor?"Reactor countdown: 50s — maximum hazards, scarce energy":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":levels[levelIndex].resonance?"Resonance countdown: 60s — reversed nodes require low intensity":"Tremors shift affected zones — use safe nodes and adapt to changing pulse intervals";
+    $("objective").textContent=levels[levelIndex].tutorial?"Tutorial: select the highlighted node, then fire on the rhythm cue":levels[levelIndex].empOnly?"EMP hazards active — avoid the locked most-recently-used node":levels[levelIndex].reactor?"Reactor countdown: 50s — maximum hazards, scarce energy":levels[levelIndex].overload?"Overload countdown: 75s — EMP + tremors active":levels[levelIndex].tremorChallenge?"Ore tremors active — moving safe zones":levels[levelIndex].cascade?"CASCADE FAULT: fast EMP chains, draining tremors, tight timing":levels[levelIndex].resonance?"Resonance countdown: 60s — reversed nodes require low intensity":"Activate all pin-lock mechanisms";
     log(`SECTOR ${levels[levelIndex].name} INITIALIZED`);
     if(levels[levelIndex].tutorial) log("TUTORIAL: select node shown in sequence");
   }

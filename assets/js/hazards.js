@@ -59,7 +59,7 @@ window.TremorHazardSystem = class {
   enabled(level){return !!(level.challenge?.tremors || level.tremorChallenge || level.overload || level.cascade || level.resonance);}
   update(now,level,log){
     if(!this.enabled(level)||level.empOnly)return;
-    if(!this.nextAt)this.nextAt=now+12000;
+    if(!this.nextAt)this.nextAt=now+(level.timeLimit?12000:12000);
     if(!this.warning&&now>=this.nextAt-3000&&now<this.nextAt){
       this.warning=true;
       const overlay=document.getElementById("tremorOverlay");
